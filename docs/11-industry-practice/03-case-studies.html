@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11.3 案例研究：从 LLaMA-2 / DeepSeek-V3 / Tülu-3 看产线选型 · 第 11 章 工业实践 · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li class="current"><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">评估与工业实践</a>
+  <span class="sep">›</span>
+  第 11 章 工业实践
+  <span class="sep">›</span>
+  案例研究：从 LLaMA-2 / DeepSeek-V3 / Tülu-3 看产线选型
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 11.3</div>
+  <h1>11.3 案例研究：从 LLaMA-2 / DeepSeek-V3 / Tülu-3 看产线选型</h1>
+  <div class="meta"><span>第 11 章 工业实践 · 评估与工业实践</span></div>
+</div>
+
+<p>不同团队、不同目标，RLHF 选型迥异。本节通过三个公开技术报告，看真实产线长什么样。</p>
+<h2 class="section" id="llama-2-llama-2-chatmeta-2023"><span class="secnum">§</span>案例一：LLaMA-2 / LLaMA-2-Chat（Meta, 2023）</h2>
+<p><strong>模型规模</strong>：7B / 13B / 70B</p>
+<p><strong>对齐方法</strong>：<strong>Rejection Sampling + PPO</strong> 三阶段</p>
+<h3 id="_1">数据</h3>
+<ul>
+<li>27,540 条精筛 SFT 数据（小但极高质量）</li>
+<li>1,418,091 条偏好对（含 Meta 自产 + 公开）</li>
+<li>偏好分 helpful 和 harmless 两套</li>
+</ul>
+<h3 id="_2">训练流程</h3>
+<pre class="diagram">Stage 1: SFT
+  Llama-2 (base, pretrain) + 27k 精筛数据
+  → Llama-2-Chat v1
+
+Stage 2: 训两个 reward model
+  RM_helpful  on helpful 偏好对
+  RM_harmless on harmless 偏好对
+  → 推理时 max(RM_h, RM_s) 或 加权
+
+Stage 3: 五轮迭代
+  for round in 1..5:
+    1. Rejection Sampling:
+       用当前 policy 在 prompt 上生成 K=5-10 个 response
+       用 RM 挑最好的作为新 SFT 数据
+       SFT 微调
+    2. PPO 一轮（最后两轮加）
+    3. Eval + 决定是否进入下一轮
+</pre>
+
+<p><strong>关键创新</strong>：
+- <strong>Rejection Sampling fine-tuning (RSF)</strong>：用 RM 挑出 best-of-N，作为新 SFT 数据。前几轮纯 RSF，后期才加 PPO。
+- <strong>多 RM 加权</strong>：两个 RM 分别捕获 helpful / harmless，组合时按 prompt 类型自适应权重
+- <strong>Margin term</strong>：BT loss 里加 margin（4.1 节提到的）</p>
+<h3 id="_3">显存与资源</h3>
+<p>70B 模型 RLHF 在 Meta 内部用 64-128 卡 A100，每轮训 1-3 天。</p>
+<h3 id="_4">教训</h3>
+<ul>
+<li>"不是越多 PPO 越好"：纯 PPO 不如 RSF+PPO 混合</li>
+<li>helpful 与 harmless 必须分开 RM，合一个反而互相干扰</li>
+<li>5 轮迭代是 sweet spot，再多 reward hacking</li>
+</ul>
+<h2 class="section" id="tulu-3allen-ai-2024"><span class="secnum">§</span>案例二：Tülu-3（Allen AI, 2024）</h2>
+<p><strong>模型规模</strong>：8B / 70B（基于 LLaMA-3 / 3.1）</p>
+<p><strong>对齐方法</strong>：<strong>SFT → DPO → RLVR</strong></p>
+<p>最完整公开的 post-training recipe，所有数据、代码、checkpoint 都开源。</p>
+<h3 id="_5">数据</h3>
+<ul>
+<li>SFT: 939k 条精选数据（含数学、代码、安全、通用）</li>
+<li>DPO: 271k 偏好对（含合成 + UltraFeedback + 自产）</li>
+<li>RLVR: 30k 数学/代码可验证 prompt</li>
+</ul>
+<h3 id="_6">训练流程</h3>
+<pre class="diagram">Stage 1: SFT
+  Llama-3.1-8B-base + 939k 多源数据
+  → Tülu-3-SFT
+
+Stage 2: DPO (多轮迭代)
+  for round in 1..3:
+    用当前 model 生成 response → 与 GPT-4 标准答案配偏好
+    DPO 训
+  → Tülu-3-DPO
+
+Stage 3: RLVR (Reinforcement Learning with Verifiable Rewards)
+  用 GRPO 在数学/代码题上训
+  reward = 答案是否正确（规则验证）
+  → Tülu-3-Final
+</pre>
+
+<p><strong>关键创新</strong>：</p>
+<ol>
+<li><strong>完全用 DPO 替代 PPO</strong>：8B 全 DPO 路径在多数 benchmark 与 PPO 持平</li>
+<li><strong>RLVR</strong>：数学/代码用规则 reward 而非 RM，避免 RM 学不会的领域</li>
+<li><strong>持久 schedule</strong>：每个 stage 都跑 cosine LR + 多个 epoch</li>
+<li><strong>完全可复现</strong>：所有 prompt / response / judge prompt 公开</li>
+</ol>
+<h3 id="_7">资源</h3>
+<ul>
+<li>8B 模型在 8× H100 上跑完整 recipe 约 1-2 周</li>
+<li>70B 在 32-64 卡 H100 上约 2-4 周</li>
+</ul>
+<h3 id="_8">教训</h3>
+<ul>
+<li>大多数任务 DPO 已经够，PPO 性价比低</li>
+<li>但<strong>可验证 reward 任务</strong>（数学/代码）必须用 RL，GRPO 是当下 best practice</li>
+<li>SFT 数据量比想象的重要——Tülu-3 SFT 用了近 1M 条</li>
+</ul>
+<h2 class="section" id="deepseek-v3-r1deepseek-2024-2025"><span class="secnum">§</span>案例三：DeepSeek-V3 / R1（DeepSeek, 2024-2025）</h2>
+<p><strong>模型规模</strong>：V3 是 671B MoE（37B active），R1 同架构 reasoning 版</p>
+<p><strong>对齐方法</strong>：<strong>SFT → GRPO（大规模 RLVR）</strong></p>
+<h3 id="_9">数据</h3>
+<p>V3：1.5M SFT + 偏好对（具体数字未公开）
+R1：基础同 V3，加大量数学/代码 RL prompt（10w+）</p>
+<h3 id="_10">训练流程</h3>
+<div class="codehl"><pre><span></span><code>Stage 1: SFT
+  DeepSeek-V3-base + 1.5M 多源数据
+
+Stage 2: Reward Model 训练
+  (V3) 两个 RM: helpful + safety
+  (R1) 规则 reward 为主，少量 RM
+
+Stage 3: GRPO
+  V3: GRPO 用混合 reward (RM + 规则)
+  R1: 几乎纯规则 reward 的 GRPO，超大规模 rollout
+</code></pre></div>
+
+<p><strong>关键创新</strong>：</p>
+<ol>
+<li><strong>GRPO 替代 PPO</strong>：去 critic，省一半训练显存</li>
+<li><strong>极大 group size</strong>：每 prompt 采 16-64 个 response，强 baseline</li>
+<li><strong>超长 rollout</strong>：reasoning 时 response 长 8k-32k token</li>
+<li><strong>Pure RL 路径 (R1-Zero)</strong>：跳过 SFT 直接 GRPO，证明 reasoning 能从 RL 自发涌现</li>
+</ol>
+<h3 id="_11">资源</h3>
+<p>V3 alignment 阶段约 5k H800 GPU-days（来自论文）。R1 同量级。</p>
+<h3 id="_12">教训</h3>
+<ul>
+<li>GRPO 对 reasoning 任务是 game-changer</li>
+<li>大 G 的探索能力压倒 PPO 的 sample efficiency</li>
+<li>可验证 reward &gt;&gt;&gt; RM-based reward（在可验证任务上）</li>
+</ul>
+<h2 class="section" id="_13"><span class="secnum">§</span>三家对比</h2>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>LLaMA-2 (2023)</th>
+<th>Tülu-3 (2024)</th>
+<th>DeepSeek-V3/R1 (2024-25)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>主算法</td>
+<td>RSF + PPO</td>
+<td>DPO + RLVR (GRPO)</td>
+<td>主要 GRPO</td>
+</tr>
+<tr>
+<td>RM</td>
+<td>双 RM (helpful/harmless)</td>
+<td>训了但 DPO 没用</td>
+<td>部分用</td>
+</tr>
+<tr>
+<td>可验证奖励</td>
+<td>无</td>
+<td>数学/代码</td>
+<td>大规模</td>
+</tr>
+<tr>
+<td>迭代轮次</td>
+<td>5</td>
+<td>3-5</td>
+<td>多次（具体未公开）</td>
+</tr>
+<tr>
+<td>开源程度</td>
+<td>模型 + 论文</td>
+<td>全开源</td>
+<td>模型 + 论文</td>
+</tr>
+<tr>
+<td>主体 model size</td>
+<td>7B-70B</td>
+<td>8B / 70B</td>
+<td>671B MoE</td>
+</tr>
+<tr>
+<td>Framework</td>
+<td>自研</td>
+<td>TRL + open-instruct</td>
+<td>自研</td>
+</tr>
+</tbody>
+</table>
+<h2 class="section" id="2023-2025"><span class="secnum">§</span>趋势观察（2023 → 2025）</h2>
+<ol>
+<li><strong>PPO 份额下降，DPO/GRPO 上升</strong>：算法简化是大势所趋</li>
+<li><strong>RM 重要性下降，可验证 reward 上升</strong>：RM 是 noisy proxy，能不用就不用</li>
+<li><strong>Iterative 成为标配</strong>：单次训完已是历史</li>
+<li><strong>数据量上升</strong>：SFT 从 27k（LLaMA-2）→ 939k（Tülu-3）→ M+ 级</li>
+<li><strong>Reasoning 成为新焦点</strong>：reward 设计、long CoT、process RM 是新前沿</li>
+</ol>
+<h2 class="section" id="_14"><span class="secnum">§</span>给不同团队的选型建议</h2>
+<h3 id="10-50k">创业/小团队（&lt; 10 人, 预算 &lt; $50k）</h3>
+<p><strong>路径</strong>：SFT → DPO（一轮）</p>
+<p>工具：TRL + accelerate + LoRA</p>
+<p>模型：7B 以下，用开源 instruct 起步</p>
+<p>时间：2-4 周</p>
+<h3 id="20-50-gpu">中型团队（20-50 人，自有 GPU 集群）</h3>
+<p><strong>路径</strong>：SFT → 多轮 iterative DPO（+ RLVR 如果有可验证任务）</p>
+<p>工具：TRL（SFT/DPO）+ OpenRLHF（PPO/GRPO）</p>
+<p>模型：7B-30B</p>
+<p>时间：2-3 个月每轮</p>
+<h3 id="100">大型团队（100+ 人，旗舰模型）</h3>
+<p><strong>路径</strong>：完整 SFT → RM → 多轮 PPO/GRPO + iterative RM + RLVR</p>
+<p>工具：veRL 或自研 + Megatron</p>
+<p>模型：70B+</p>
+<p>时间：6-12 个月</p>
+<h2 class="section" id="_15"><span class="secnum">§</span>几个常被忽视的产线现实</h2>
+<ol>
+<li><strong>数据 &gt; 算法</strong>：80% 时间应在数据上，不在调参</li>
+<li><strong>评测 &gt; 训练</strong>：训之前先定 eval 集，没 eval 集别开始</li>
+<li><strong>小规模快速迭代</strong>：先在 1B 跑通流程，再 scale 到 70B</li>
+<li><strong>基础设施先行</strong>：W&amp;B、checkpoint 管理、eval 自动化要在第一轮训之前就建好</li>
+<li><strong>safety 不是最后才做</strong>：从第一轮就有 safety 数据，否则 retrofit 极难</li>
+</ol>
+<h2 class="section" id="_16"><span class="secnum">§</span>一份"如果今天从零开始" 的推荐路径</h2>
+<div class="codehl"><pre><span></span><code>Week 1-2:    定 eval set (200-500 题, 含 5-10 类任务)
+             选 base model (Llama / Qwen / Mistral)
+             跑通 SFT + DPO pipeline (用公开数据 in TRL)
+
+Week 3-4:    自建 SFT 数据 (10k 高质量起步)
+             自建偏好数据 (5k 起步)
+             第一轮训练 + eval
+
+Week 5-8:    数据扩展（50k SFT + 30k pref）
+             第二轮训练
+             A/B vs 第一轮
+
+Week 9-12:   引入 iterative
+             考虑 GRPO (如果有 reasoning 任务)
+             生产灰度发布
+
+Month 4-6:   生产数据飞轮跑起来
+             每月一轮迭代
+             安全/合规审查到位
+
+Month 6+:    持续迭代
+             考虑加 process RM、long CoT 等高级技术
+</code></pre></div>
+
+<h2 class="section" id="_17"><span class="secnum">§</span>附：一份初学者从零到一的全流程命令清单</h2>
+<p>下面是把本教程所有章节串成一条「初学者复现」命令链（单机 24-40G 卡，2 天可全部跑完）：</p>
+<pre class="diagram"># 0) 环境
+uv venv .venv --python 3.10 &amp;&amp; source .venv/bin/activate
+uv pip install torch==2.4.0 transformers==4.46 trl==0.12 datasets==3.0 \
+               accelerate==1.0 peft==0.13 bitsandbytes==0.44 wandb
+uv pip install flash-attn==2.6.3 --no-build-isolation
+uv pip install vllm==0.6.3 rewardbench
+
+# 1) SFT (30-60 min)
+python examples/minimal-sft/train.py \
+    --model_name Qwen/Qwen2.5-0.5B \
+    --max_samples 3000 --epochs 2 \
+    --batch_size 4 --grad_accum 8 --lr 2e-5 --flash_attn
+# → ./out-sft
+
+# 2) Reward Model (30-60 min)
+python examples/minimal-rm/train.py \
+    --model_name Qwen/Qwen2.5-0.5B \
+    --max_samples 10000 \
+    --batch_size 4 --grad_accum 8 --lr 5e-6 --flash_attn
+# → ./out-rm
+
+# 3) Reward Bench 验证
+rewardbench --model ./out-rm --batch_size 4
+# 期望 Chat ≥ 0.85, Chat-Hard ≥ 0.40
+
+# 4) DPO + LoRA (40-60 min)
+python examples/minimal-dpo/train.py \
+    --model_name Qwen/Qwen2.5-1.5B-Instruct \
+    --max_samples 5000 --beta 0.1 --lr 5e-7 \
+    --batch_size 2 --grad_accum 8
+# → ./out-dpo
+
+# 5) (可选) PPO (1-3 h, 需要 40G)
+python examples/minimal-ppo/train.py \
+    --policy_path ./out-sft \
+    --reward_path ./out-rm \
+    --max_samples 256 --batch_size 16 --mini_batch_size 2 \
+    --lr 1e-6 --kl_coef 0.05
+# → ./out-ppo
+
+# 6) MT-Bench / AlpacaEval 评测
+# 见 docs/10-evaluation/02-benchmarks.md
+</pre>
+
+<p>每一步走完都建议<strong>人工 spot-check 5-10 个回答</strong>，确认风格、长度、停止正常，再进入下一步。</p>
+<h2 class="section" id="_18"><span class="secnum">§</span>一张图回顾全教程</h2>
+<pre class="mermaid">flowchart LR
+    Pre[&quot;Pretrained Base&lt;br/&gt;Qwen2.5-0.5B&quot;] --&gt;|Ch.3 SFT&lt;br/&gt;UltraChat 3k| SFT[&quot;π_SFT&quot;]
+    SFT --&gt;|Ch.4 RM&lt;br/&gt;UltraFeedback 10k| RM[&quot;r_φ (RewardBench ≥ 0.6)&quot;]
+    SFT --&gt;|Ch.6 DPO&lt;br/&gt;UltraFeedback 5k| DPO[&quot;π_DPO&quot;]
+    SFT --&gt; PPO0[&quot;π_θ init&quot;]
+    RM --&gt;|Ch.5 PPO 256 prompts| PPO[&quot;π_PPO&quot;]
+    PPO0 --&gt; PPO
+    DPO --&gt;|Ch.10 评估&lt;br/&gt;MT-Bench / Arena-Hard| Eval[&quot;✅ 可上线&quot;]
+    PPO --&gt;|同| Eval
+    Eval --&gt;|Ch.11 飞轮&lt;br/&gt;真实流量反馈| RM
+    classDef m fill:#f3f1e8,stroke:#8b1538,stroke-width:1px,color:#2a2723
+    class Pre,SFT,RM,DPO,PPO,PPO0,Eval m
+</pre>
+<h2 class="section" id="_19"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>报告：Touvron et al., <em>Llama 2: Open Foundation and Fine-Tuned Chat Models</em>, 2023</li>
+<li>报告：Lambert et al., <em>Tülu 3: Pushing Frontiers in Open Language Model Post-Training</em>, 2024</li>
+<li>报告：DeepSeek-AI, <em>DeepSeek-V3 Technical Report</em>, 2024</li>
+<li>报告：DeepSeek-AI, <em>DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via RL</em>, 2025</li>
+<li>开源：<a href="https://github.com/allenai/open-instruct">allenai/open-instruct</a>（Tülu-3 完整 recipe）</li>
+<li>开源：<a href="https://github.com/meta-llama/llama">meta-llama/llama</a>（LLaMA 模型与训练框架）</li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/11-industry-practice/02-iterative-rlhf.html"><div class="direction">← 上一节</div><div class="title">11.2 迭代 RLHF / Online RLHF</div></a>
+<a class="disabled"><div class="direction">—</div><div class="title">—</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

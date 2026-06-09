@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9.2 LoRA / QLoRA / PEFT 在 RLHF 中的用法 · 第 9 章 工程化 · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li class="current"><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">框架与工程</a>
+  <span class="sep">›</span>
+  第 9 章 工程化
+  <span class="sep">›</span>
+  LoRA / QLoRA / PEFT 在 RLHF 中的用法
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 9.2</div>
+  <h1>9.2 LoRA / QLoRA / PEFT 在 RLHF 中的用法</h1>
+  <div class="meta"><span>第 9 章 工程化 · 框架与工程</span></div>
+</div>
+
+<p>LoRA（Low-Rank Adaptation）是把 RLHF 从"数据中心专属"带到"消费级 GPU 也能玩"的关键技术。下面是它在 RLHF 各阶段的具体配方。</p>
+<h2 class="section" id="lora"><span class="secnum">§</span>LoRA 一句话回顾</h2>
+<p>冻结原模型权重 $W \in \mathbb{R}^{d \times k}$，加上一个低秩增量：</p>
+<p>$$
+W&#x27; = W + \Delta W, \quad \Delta W = B A, \quad B \in \mathbb{R}^{d \times r}, \; A \in \mathbb{R}^{r \times k}
+$$</p>
+<p>$r$ 通常 8 – 128，参数量从 $dk$ 降到 $r(d+k)$。对 7B 模型，全参 7B，LoRA 通常 30M – 200M。</p>
+<h2 class="section" id="lora-rlhf"><span class="secnum">§</span>LoRA 在 RLHF 各阶段</h2>
+<h3 id="sft-lora">SFT-LoRA</h3>
+<p>最经典用法。<code>peft</code> + <code>transformers</code> 直接支持：</p>
+<div class="codehl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">peft</span><span class="w"> </span><span class="kn">import</span> <span class="n">LoraConfig</span><span class="p">,</span> <span class="n">get_peft_model</span>
+<span class="n">peft_config</span> <span class="o">=</span> <span class="n">LoraConfig</span><span class="p">(</span>
+    <span class="n">r</span><span class="o">=</span><span class="mi">64</span><span class="p">,</span> <span class="n">lora_alpha</span><span class="o">=</span><span class="mi">128</span><span class="p">,</span> <span class="n">lora_dropout</span><span class="o">=</span><span class="mf">0.05</span><span class="p">,</span>
+    <span class="n">target_modules</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;q_proj&quot;</span><span class="p">,</span><span class="s2">&quot;k_proj&quot;</span><span class="p">,</span><span class="s2">&quot;v_proj&quot;</span><span class="p">,</span><span class="s2">&quot;o_proj&quot;</span><span class="p">,</span><span class="s2">&quot;gate_proj&quot;</span><span class="p">,</span><span class="s2">&quot;up_proj&quot;</span><span class="p">,</span><span class="s2">&quot;down_proj&quot;</span><span class="p">],</span>
+    <span class="n">task_type</span><span class="o">=</span><span class="s2">&quot;CAUSAL_LM&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">get_peft_model</span><span class="p">(</span><span class="n">base_model</span><span class="p">,</span> <span class="n">peft_config</span><span class="p">)</span>
+<span class="n">model</span><span class="o">.</span><span class="n">print_trainable_parameters</span><span class="p">()</span>
+<span class="c1"># trainable params: 161,480,704 || all params: 7,505,162,240 || trainable: 2.15%</span>
+</code></pre></div>
+
+<p>效果：通常 95-99% 的全参微调质量，1-2% 训练参数。</p>
+<h3 id="rm-lora">RM-LoRA</h3>
+<p>RM 用 LoRA 同样可以，但 <strong><code>score</code> 线性层必须全参训</strong>（新加的 head，必须学）：</p>
+<pre class="diagram">peft_config = LoraConfig(
+    r=32, lora_alpha=64,
+    target_modules=[&quot;q_proj&quot;,&quot;k_proj&quot;,&quot;v_proj&quot;,&quot;o_proj&quot;],
+    modules_to_save=[&quot;score&quot;],         # ← 关键
+    task_type=&quot;SEQ_CLS&quot;,
+)
+</pre>
+
+<h3 id="dpo-lora">DPO-LoRA（最常用）</h3>
+<p>DPO 用 LoRA 是当下消费级 RLHF 的主流：</p>
+<pre class="diagram">peft_config = LoraConfig(
+    r=64, lora_alpha=128, lora_dropout=0.05,
+    target_modules=[&quot;q_proj&quot;,&quot;k_proj&quot;,&quot;v_proj&quot;,&quot;o_proj&quot;],
+    task_type=&quot;CAUSAL_LM&quot;,
+)
+
+trainer = DPOTrainer(
+    model=base_model,
+    ref_model=None,                    # ← 关键：不传 ref_model
+    args=config,
+    train_dataset=ds,
+    processing_class=tok,
+    peft_config=peft_config,
+)
+</pre>
+
+<p><strong>为什么 ref_model=None</strong>：DPOTrainer 检测到 model 是 PEFT model 时，<strong>用 "disable adapter" 的方式获得 reference</strong>。即同一份 base 权重，开 adapter 是 policy，关 adapter 是 reference。<strong>显存省一半</strong>。</p>
+<p>实现代码 <code>trl/trainer/dpo_trainer.py</code>：</p>
+<div class="codehl"><pre><span></span><code><span class="c1"># 简化</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">concatenated_forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">batch</span><span class="p">):</span>
+    <span class="c1"># policy forward</span>
+    <span class="n">policy_logps</span> <span class="o">=</span> <span class="o">...</span>
+
+    <span class="c1"># reference forward — 用 adapter disabled</span>
+    <span class="k">with</span> <span class="bp">self</span><span class="o">.</span><span class="n">null_ref_context</span><span class="p">():</span>
+        <span class="n">ref_logps</span> <span class="o">=</span> <span class="o">...</span>
+    <span class="k">return</span> <span class="n">policy_logps</span><span class="p">,</span> <span class="n">ref_logps</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">null_ref_context</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+    <span class="k">return</span> <span class="n">contextlib</span><span class="o">.</span><span class="n">nullcontext</span><span class="p">()</span> <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">ref_model</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> \
+        <span class="k">else</span> <span class="bp">self</span><span class="o">.</span><span class="n">accelerator</span><span class="o">.</span><span class="n">unwrap_model</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">model</span><span class="p">)</span><span class="o">.</span><span class="n">disable_adapter</span><span class="p">()</span>
+</code></pre></div>
+
+<div class="callout tip"><span class="label">工业实践</span><p>DPO + LoRA + Qwen-7B 在<strong>单张 24G 4090</strong> 上能跑。这是个让人惊叹的进步——一年前 7B DPO 还需要 A100。</p>
+</div>
+<h3 id="ppo-lora">PPO-LoRA</h3>
+<p>PPO + LoRA 也可以但更复杂，因为有 critic：</p>
+<ol>
+<li>Actor：base + LoRA adapter</li>
+<li>Reference：base（adapter disabled）</li>
+<li>Reward：单独训好的 RM（可以也是 LoRA）</li>
+<li>Critic：base + 另一个 LoRA adapter（与 actor 不同）</li>
+</ol>
+<p>trl 的 PPOTrainer 在 0.12+ 对 LoRA 支持仍有 corner case，建议参考最新文档。OpenRLHF 在 <code>--lora_rank</code> flag 下支持。</p>
+<h2 class="section" id="qlora4-bit-lora"><span class="secnum">§</span>QLoRA：4-bit 量化 + LoRA</h2>
+<p>QLoRA = base model <strong>4-bit 量化</strong> + LoRA adapter（仍 bf16）。进一步省显存：</p>
+<div class="codehl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">BitsAndBytesConfig</span>
+
+<span class="n">bnb_config</span> <span class="o">=</span> <span class="n">BitsAndBytesConfig</span><span class="p">(</span>
+    <span class="n">load_in_4bit</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">bnb_4bit_quant_type</span><span class="o">=</span><span class="s2">&quot;nf4&quot;</span><span class="p">,</span>
+    <span class="n">bnb_4bit_compute_dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span><span class="p">,</span>
+    <span class="n">bnb_4bit_use_double_quant</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">base_model</span> <span class="o">=</span> <span class="n">AutoModelForCausalLM</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span>
+    <span class="s2">&quot;Qwen/Qwen2.5-7B-Instruct&quot;</span><span class="p">,</span>
+    <span class="n">quantization_config</span><span class="o">=</span><span class="n">bnb_config</span><span class="p">,</span>
+    <span class="n">device_map</span><span class="o">=</span><span class="s2">&quot;auto&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="c1"># 准备 4-bit 模型进行 LoRA 训练</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">peft</span><span class="w"> </span><span class="kn">import</span> <span class="n">prepare_model_for_kbit_training</span>
+<span class="n">base_model</span> <span class="o">=</span> <span class="n">prepare_model_for_kbit_training</span><span class="p">(</span><span class="n">base_model</span><span class="p">)</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">get_peft_model</span><span class="p">(</span><span class="n">base_model</span><span class="p">,</span> <span class="n">peft_config</span><span class="p">)</span>
+</code></pre></div>
+
+<p>效果：
+- 7B 模型推理 + LoRA 训练在 16G 显存内可跑
+- 训练比 bf16 LoRA 慢 30-50%（反量化开销）
+- 质量损失通常 &lt; 1% （NF4 + double quant）</p>
+<h2 class="section" id="_1"><span class="secnum">§</span>超参经验</h2>
+<table>
+<thead>
+<tr>
+<th>超参</th>
+<th>典型值</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>r</code></td>
+<td>16 – 128</td>
+<td>越大越接近全参，64 是甜点</td>
+</tr>
+<tr>
+<td><code>lora_alpha</code></td>
+<td>通常 = 2r</td>
+<td>scaling factor，影响有效 LR</td>
+</tr>
+<tr>
+<td><code>lora_dropout</code></td>
+<td>0.0 – 0.1</td>
+<td>大模型 0.0；小模型 0.05</td>
+</tr>
+<tr>
+<td><code>target_modules</code></td>
+<td>所有 linear / 仅 attn</td>
+<td>全 linear 效果好，attn-only 省 30% 参数</td>
+</tr>
+<tr>
+<td><code>learning_rate</code></td>
+<td>1e-4 – 3e-4</td>
+<td>LoRA 用 <strong>比全参大 10-30x</strong> 的 LR</td>
+</tr>
+</tbody>
+</table>
+<div class="callout tip"><span class="label">工业实践</span><p>- LoRA 的 LR 一定要比全参微调大。全参用 2e-5，LoRA 用 2e-4 是个安全起点
+- <code>lora_alpha = 2r</code> 是 paper convention，实测 <code>alpha = r</code> 也好用
+- target_modules 列全部 linear 几乎总是更好（7B 模型多算 1% 参数），除非显存紧</p>
+</div>
+<h2 class="section" id="merge-base"><span class="secnum">§</span>merge：训完合并回 base</h2>
+<div class="codehl"><pre><span></span><code><span class="n">merged_model</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">merge_and_unload</span><span class="p">()</span>
+<span class="n">merged_model</span><span class="o">.</span><span class="n">save_pretrained</span><span class="p">(</span><span class="s2">&quot;./merged-model&quot;</span><span class="p">)</span>
+</code></pre></div>
+
+<p>merge 后模型与全参微调结果<strong>形式上等价</strong>，可以直接用 vLLM serving。</p>
+<p>注意：QLoRA 不能 merge（base 是 4-bit），要先 dequantize 或保留 adapter 分发。</p>
+<h2 class="section" id="lora-peft"><span class="secnum">§</span>多个 LoRA 切换：PEFT 的彩蛋</h2>
+<p>PEFT 支持给同一 base 装多个 adapter，可热切换：</p>
+<div class="codehl"><pre><span></span><code><span class="n">model</span><span class="o">.</span><span class="n">add_adapter</span><span class="p">(</span><span class="n">adapter_name</span><span class="o">=</span><span class="s2">&quot;domain_a&quot;</span><span class="p">,</span> <span class="n">peft_config</span><span class="o">=...</span><span class="p">)</span>
+<span class="n">model</span><span class="o">.</span><span class="n">add_adapter</span><span class="p">(</span><span class="n">adapter_name</span><span class="o">=</span><span class="s2">&quot;domain_b&quot;</span><span class="p">,</span> <span class="n">peft_config</span><span class="o">=...</span><span class="p">)</span>
+
+<span class="n">model</span><span class="o">.</span><span class="n">set_adapter</span><span class="p">(</span><span class="s2">&quot;domain_a&quot;</span><span class="p">)</span>    <span class="c1"># 用 a</span>
+<span class="n">output_a</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="o">...</span><span class="p">)</span>
+<span class="n">model</span><span class="o">.</span><span class="n">set_adapter</span><span class="p">(</span><span class="s2">&quot;domain_b&quot;</span><span class="p">)</span>    <span class="c1"># 切到 b</span>
+<span class="n">output_b</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="o">...</span><span class="p">)</span>
+</code></pre></div>
+
+<p>工业场景：
+- 一个 base + 多个 task adapter（推理时按用户/场景切）
+- A/B 测试：同时部署两个 adapter，路由分流</p>
+<p>vLLM v0.3+ 支持 multi-LoRA serving，运行时切换无停机。</p>
+<h2 class="section" id="rlhf-lora"><span class="secnum">§</span>RLHF + LoRA 完整流程（最小成本）</h2>
+<p>8G – 24G 单卡可跑：</p>
+<pre class="diagram">1. 下 base model (Qwen-1.5B 或更小)
+2. SFT-LoRA   → adapter_sft
+3. 偏好数据预处理
+4. DPO-LoRA   → adapter_dpo  (注意：base + adapter_sft merge 后做 DPO 的 base)
+5. merge      → final.bin
+6. 评估 (MT-Bench / 自建 eval set)
+</pre>
+
+<p>这就是开源社区(OpenAssistant / NoRobots / Tülu)的标准入门路径。</p>
+<h2 class="section" id="lora-deepspeed-zero-3"><span class="secnum">§</span>一个坑：LoRA + DeepSpeed ZeRO-3</h2>
+<p>ZeRO-3 与 PEFT/LoRA 结合时偶有 bug——adapter 没 register 进 zero3 fragment manager。症状：训完看 W&amp;B loss 看似正常，但 save 后加载，发现 adapter 是随机初始化的（没训）。</p>
+<p><strong>Workaround</strong>：
+- 用 <code>accelerate</code> 0.30+ 与 <code>peft</code> 0.10+
+- 在 DeepSpeed config 显式：<code>"zero3_init_flag": false</code>（不让 zero3 立即分片）
+- 必要时降到 ZeRO-2（LoRA 训练量小，ZeRO-2 也够）</p>
+<h2 class="section" id="lora_1"><span class="secnum">§</span>何时 <strong>不</strong> 用 LoRA</h2>
+<ul>
+<li>模型 &lt; 1B：全参微调更简单且几乎不省时</li>
+<li>大幅度 alignment（如从 base 直接 RLHF）：LoRA 容量可能不够</li>
+<li>蒸馏新能力：LoRA 学新能力的容量有限</li>
+<li>长 context fine-tune（128k+）：LoRA 训出的长 context 能力有时退化</li>
+</ul>
+<h2 class="section" id="_2"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>论文：Hu et al., <em>LoRA: Low-Rank Adaptation of Large Language Models</em>, 2021</li>
+<li>论文：Dettmers et al., <em>QLoRA: Efficient Finetuning of Quantized LLMs</em>, 2023</li>
+<li>文档：<a href="https://huggingface.co/docs/peft">peft 官方</a></li>
+<li>博客：HuggingFace, <em>Making LLMs Even More Accessible with bitsandbytes, 4-bit Quantization, and QLoRA</em></li>
+<li>代码：<code>peft/src/peft/tuners/lora/layer.py</code>（LoRA 层实现）</li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/09-engineering/01-distributed-training.html"><div class="direction">← 上一节</div><div class="title">9.1 DeepSpeed ZeRO 与 FSDP</div></a>
+<a class="next" href="../../docs/09-engineering/03-vllm-rollout.html"><div class="direction">下一节 →</div><div class="title">9.3 vLLM 加速 Rollout</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

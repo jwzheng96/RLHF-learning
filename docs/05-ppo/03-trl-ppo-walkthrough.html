@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5.3 代码剖析：TRL PPOTrainer · 第 5 章 PPO · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li class="current"><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">三阶段范式</a>
+  <span class="sep">›</span>
+  第 5 章 PPO
+  <span class="sep">›</span>
+  代码剖析：TRL PPOTrainer
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 5.3</div>
+  <h1>5.3 代码剖析：TRL PPOTrainer</h1>
+  <div class="meta"><span>第 5 章 PPO · 三阶段范式</span></div>
+</div>
+
+<p>本节通读 TRL 0.12+ 重构后的 PPO 实现 <a href="https://github.com/huggingface/trl/blob/v0.12.0/trl/trainer/ppo_trainer.py"><code>trl/trainer/ppo_trainer.py</code></a>。</p>
+<blockquote>
+<p><strong>注意</strong>：TRL 在 0.11 → 0.12 之间重构过 PPO，对齐了 InstructGPT/N+ 的实现并去掉了老版的部分技术债。本节以新版（<code>PPOTrainer</code> + <code>PPOConfig</code>）为准。</p>
+</blockquote>
+<h2 class="section" id="_1"><span class="secnum">§</span>入口与必备组件</h2>
+<pre class="diagram">from trl import PPOTrainer, PPOConfig, AutoModelForCausalLMWithValueHead
+from transformers import AutoModelForCausalLM, AutoModelForSequenceClassification, AutoTokenizer
+from datasets import load_dataset
+
+tok = AutoTokenizer.from_pretrained(&quot;./sft-qwen-1.5b&quot;)
+tok.pad_token = tok.eos_token
+
+# 1) Policy (with value head)
+policy = AutoModelForCausalLM.from_pretrained(&quot;./sft-qwen-1.5b&quot;, torch_dtype=torch.bfloat16)
+value_model = AutoModelForSequenceClassification.from_pretrained(
+    &quot;./rm-qwen-0.5b&quot;, num_labels=1, torch_dtype=torch.bfloat16
+)
+
+# 2) Reference (frozen)
+ref_policy = AutoModelForCausalLM.from_pretrained(&quot;./sft-qwen-1.5b&quot;, torch_dtype=torch.bfloat16)
+
+# 3) Reward model (frozen)
+reward_model = AutoModelForSequenceClassification.from_pretrained(
+    &quot;./rm-qwen-0.5b&quot;, num_labels=1, torch_dtype=torch.bfloat16
+)
+
+# 4) Prompt dataset
+ds = load_dataset(&quot;HuggingFaceH4/instruction-dataset&quot;, split=&quot;test&quot;)  # 只要 prompts
+
+config = PPOConfig(
+    output_dir=&quot;./ppo-qwen-1.5b&quot;,
+    learning_rate=1e-6,                 # ← PPO 用极小 LR
+    batch_size=64,                       # 每次 rollout 的 prompt 数
+    mini_batch_size=8,                   # 每次梯度的 prompt 数
+    num_ppo_epochs=4,                    # 同批数据训几轮
+    kl_coef=0.05,
+    cliprange=0.2,
+    cliprange_value=0.2,
+    vf_coef=0.1,
+    gamma=1.0,
+    lam=0.95,
+    bf16=True,
+)
+
+trainer = PPOTrainer(
+    config=config,
+    processing_class=tok,
+    policy=policy,
+    value_model=value_model,
+    ref_policy=ref_policy,
+    reward_model=reward_model,
+    train_dataset=ds,
+)
+trainer.train()
+</pre>
+
+<p>四个模型 + dataset + config。其它都是默认。</p>
+<h2 class="section" id="ppotrainertrain"><span class="secnum">§</span>核心循环：<code>PPOTrainer.train</code></h2>
+<p>简化后的伪代码（与源码近似）：</p>
+<div class="codehl"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">train</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">epoch</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="o">.</span><span class="n">num_train_epochs</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">batch</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">dataloader</span><span class="p">:</span>
+            <span class="c1"># ============ Rollout ============</span>
+            <span class="n">queries</span> <span class="o">=</span> <span class="n">batch</span><span class="p">[</span><span class="s2">&quot;input_ids&quot;</span><span class="p">]</span>                               <span class="c1"># [B, T_q]</span>
+
+            <span class="c1"># 用 policy 生成 response（采样）</span>
+            <span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">():</span>
+                <span class="n">responses</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="n">queries</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>         <span class="c1"># [B, T_q+T_r]</span>
+                <span class="n">query_resp</span> <span class="o">=</span> <span class="n">responses</span>                                  <span class="c1"># 完整序列</span>
+
+                <span class="c1"># 计算 log_probs (policy &amp; ref) 与 values</span>
+                <span class="n">logits_old</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="p">(</span><span class="n">query_resp</span><span class="p">)</span><span class="o">.</span><span class="n">logits</span>
+                <span class="n">log_probs_old</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_batched_logp</span><span class="p">(</span><span class="n">logits_old</span><span class="p">,</span> <span class="n">query_resp</span><span class="p">)</span>   <span class="c1"># [B, T_r]</span>
+
+                <span class="n">logits_ref</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ref_policy</span><span class="p">(</span><span class="n">query_resp</span><span class="p">)</span><span class="o">.</span><span class="n">logits</span>
+                <span class="n">log_probs_ref</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_batched_logp</span><span class="p">(</span><span class="n">logits_ref</span><span class="p">,</span> <span class="n">query_resp</span><span class="p">)</span>
+
+                <span class="n">values_old</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">value_model</span><span class="p">(</span><span class="n">query_resp</span><span class="p">)</span><span class="o">.</span><span class="n">logits</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span>      <span class="c1"># [B, T_q+T_r]</span>
+                <span class="n">values_old</span> <span class="o">=</span> <span class="n">values_old</span><span class="p">[:,</span> <span class="o">-</span><span class="n">T_r</span><span class="o">-</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>                          <span class="c1"># 取 response 部分</span>
+
+                <span class="c1"># Reward score（在最后一个 token 上）</span>
+                <span class="n">scores</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reward_model</span><span class="p">(</span><span class="n">query_resp</span><span class="p">)</span><span class="o">.</span><span class="n">logits</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span>
+                <span class="n">scores</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_last_token_score</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">masks</span><span class="p">)</span>             <span class="c1"># [B]</span>
+
+            <span class="c1"># ============ Reward shaping + GAE ============</span>
+            <span class="n">rewards</span> <span class="o">=</span> <span class="o">-</span><span class="bp">self</span><span class="o">.</span><span class="n">kl_coef</span> <span class="o">*</span> <span class="p">(</span><span class="n">log_probs_old</span> <span class="o">-</span> <span class="n">log_probs_ref</span><span class="p">)</span>
+            <span class="n">rewards</span><span class="p">[</span><span class="nb">range</span><span class="p">(</span><span class="n">B</span><span class="p">),</span> <span class="n">last_token_idx</span><span class="p">]</span> <span class="o">+=</span> <span class="n">scores</span>
+
+            <span class="n">advantages</span><span class="p">,</span> <span class="n">returns</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_gae</span><span class="p">(</span><span class="n">rewards</span><span class="p">,</span> <span class="n">values_old</span><span class="p">,</span> <span class="n">gamma</span><span class="p">,</span> <span class="n">lam</span><span class="p">)</span>
+
+            <span class="c1"># ============ PPO inner-loop ============</span>
+            <span class="k">for</span> <span class="n">ppo_epoch</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_ppo_epochs</span><span class="p">):</span>
+                <span class="c1"># mini-batch shuffle</span>
+                <span class="n">perm</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">randperm</span><span class="p">(</span><span class="n">B</span><span class="p">)</span>
+                <span class="k">for</span> <span class="n">start</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="n">B</span><span class="p">,</span> <span class="n">mini_bs</span><span class="p">):</span>
+                    <span class="n">idx</span> <span class="o">=</span> <span class="n">perm</span><span class="p">[</span><span class="n">start</span><span class="p">:</span><span class="n">start</span><span class="o">+</span><span class="n">mini_bs</span><span class="p">]</span>
+
+                    <span class="n">logits_new</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="p">(</span><span class="n">query_resp</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span><span class="o">.</span><span class="n">logits</span>
+                    <span class="n">log_probs_new</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_batched_logp</span><span class="p">(</span><span class="n">logits_new</span><span class="p">,</span> <span class="n">query_resp</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span>
+
+                    <span class="n">values_new</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">value_model</span><span class="p">(</span><span class="n">query_resp</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span><span class="o">.</span><span class="n">logits</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="mi">0</span><span class="p">]</span>
+                    <span class="n">values_new</span> <span class="o">=</span> <span class="n">values_new</span><span class="p">[:,</span> <span class="o">-</span><span class="n">T_r</span><span class="o">-</span><span class="mi">1</span><span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+
+                    <span class="c1"># PPO loss</span>
+                    <span class="n">ratio</span> <span class="o">=</span> <span class="p">(</span><span class="n">log_probs_new</span> <span class="o">-</span> <span class="n">log_probs_old</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span><span class="o">.</span><span class="n">exp</span><span class="p">()</span>
+                    <span class="n">pg1</span> <span class="o">=</span> <span class="n">ratio</span> <span class="o">*</span> <span class="n">advantages</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span>
+                    <span class="n">pg2</span> <span class="o">=</span> <span class="n">ratio</span><span class="o">.</span><span class="n">clamp</span><span class="p">(</span><span class="mi">1</span><span class="o">-</span><span class="n">eps</span><span class="p">,</span> <span class="mi">1</span><span class="o">+</span><span class="n">eps</span><span class="p">)</span> <span class="o">*</span> <span class="n">advantages</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span>
+                    <span class="n">pg_loss</span> <span class="o">=</span> <span class="o">-</span><span class="n">torch</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="n">pg1</span><span class="p">,</span> <span class="n">pg2</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+
+                    <span class="c1"># Value loss (with clipping)</span>
+                    <span class="n">vf_clipped</span> <span class="o">=</span> <span class="n">values_old</span><span class="p">[</span><span class="n">idx</span><span class="p">]</span> <span class="o">+</span> <span class="p">(</span><span class="n">values_new</span> <span class="o">-</span> <span class="n">values_old</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span><span class="o">.</span><span class="n">clamp</span><span class="p">(</span><span class="o">-</span><span class="n">eps_v</span><span class="p">,</span> <span class="n">eps_v</span><span class="p">)</span>
+                    <span class="n">vf_loss</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="n">torch</span><span class="o">.</span><span class="n">max</span><span class="p">(</span>
+                        <span class="p">(</span><span class="n">values_new</span> <span class="o">-</span> <span class="n">returns</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span><span class="o">.</span><span class="n">pow</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span>
+                        <span class="p">(</span><span class="n">vf_clipped</span> <span class="o">-</span> <span class="n">returns</span><span class="p">[</span><span class="n">idx</span><span class="p">])</span><span class="o">.</span><span class="n">pow</span><span class="p">(</span><span class="mi">2</span><span class="p">),</span>
+                    <span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+
+                    <span class="n">loss</span> <span class="o">=</span> <span class="n">pg_loss</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">vf_coef</span> <span class="o">*</span> <span class="n">vf_loss</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">accelerator</span><span class="o">.</span><span class="n">backward</span><span class="p">(</span><span class="n">loss</span><span class="p">)</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">optimizer</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
+                    <span class="bp">self</span><span class="o">.</span><span class="n">optimizer</span><span class="o">.</span><span class="n">zero_grad</span><span class="p">()</span>
+
+            <span class="c1"># log metrics</span>
+            <span class="bp">self</span><span class="o">.</span><span class="n">log</span><span class="p">({</span>
+                <span class="s2">&quot;kl&quot;</span><span class="p">:</span> <span class="p">(</span><span class="n">log_probs_old</span> <span class="o">-</span> <span class="n">log_probs_ref</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">(),</span>
+                <span class="s2">&quot;reward&quot;</span><span class="p">:</span> <span class="n">scores</span><span class="o">.</span><span class="n">mean</span><span class="p">(),</span>
+                <span class="o">...</span>
+            <span class="p">})</span>
+</code></pre></div>
+
+<h2 class="section" id="_2"><span class="secnum">§</span>关键工具函数</h2>
+<h3 id="_batched_logp-logits-log_probs"><code>_batched_logp</code>：从 logits 到 log_probs</h3>
+<div class="codehl"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">_batched_logp</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">logits</span><span class="p">,</span> <span class="n">input_ids</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    logits:    [B, T, V]</span>
+<span class="sd">    input_ids: [B, T]</span>
+<span class="sd">    returns:   [B, T-1]  每个位置预测下一个 token 的 log_p</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">log_probs</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">log_softmax</span><span class="p">(</span><span class="n">logits</span><span class="p">[:,</span> <span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">labels</span> <span class="o">=</span> <span class="n">input_ids</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:]</span><span class="o">.</span><span class="n">unsqueeze</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">selected</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">gather</span><span class="p">(</span><span class="n">log_probs</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">labels</span><span class="p">)</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">selected</span>
+</code></pre></div>
+
+<p>注意 shift——<code>logits[:, :-1]</code> 对应预测 <code>input_ids[:, 1:]</code>。这是 causal LM 的标准做法。</p>
+<h3 id="_gaeadvantage"><code>_gae</code>：advantage 反向递推</h3>
+<div class="codehl"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">_gae</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">rewards</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">gamma</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">lam</span><span class="o">=</span><span class="mf">0.95</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    rewards: [B, T]</span>
+<span class="sd">    values:  [B, T+1]   多一个 V(end_state) = 0</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">advantages</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">rewards</span><span class="p">)</span>
+    <span class="n">lastgaelam</span> <span class="o">=</span> <span class="mi">0</span>
+    <span class="k">for</span> <span class="n">t</span> <span class="ow">in</span> <span class="nb">reversed</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="n">rewards</span><span class="o">.</span><span class="n">size</span><span class="p">(</span><span class="mi">1</span><span class="p">))):</span>
+        <span class="n">nextvalue</span> <span class="o">=</span> <span class="n">values</span><span class="p">[:,</span> <span class="n">t</span><span class="o">+</span><span class="mi">1</span><span class="p">]</span> <span class="k">if</span> <span class="n">t</span><span class="o">+</span><span class="mi">1</span> <span class="o">&lt;</span> <span class="n">values</span><span class="o">.</span><span class="n">size</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="k">else</span> <span class="mi">0</span>
+        <span class="n">delta</span> <span class="o">=</span> <span class="n">rewards</span><span class="p">[:,</span> <span class="n">t</span><span class="p">]</span> <span class="o">+</span> <span class="n">gamma</span> <span class="o">*</span> <span class="n">nextvalue</span> <span class="o">-</span> <span class="n">values</span><span class="p">[:,</span> <span class="n">t</span><span class="p">]</span>
+        <span class="n">lastgaelam</span> <span class="o">=</span> <span class="n">delta</span> <span class="o">+</span> <span class="n">gamma</span> <span class="o">*</span> <span class="n">lam</span> <span class="o">*</span> <span class="n">lastgaelam</span>
+        <span class="n">advantages</span><span class="p">[:,</span> <span class="n">t</span><span class="p">]</span> <span class="o">=</span> <span class="n">lastgaelam</span>
+    <span class="n">returns</span> <span class="o">=</span> <span class="n">advantages</span> <span class="o">+</span> <span class="n">values</span><span class="p">[:,</span> <span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">advantages</span><span class="p">,</span> <span class="n">returns</span>
+</code></pre></div>
+
+<p>注意是 <strong>从后往前</strong>算的——这是 GAE 的本质。</p>
+<h3 id="_get_last_token_score"><code>_get_last_token_score</code></h3>
+<div class="codehl"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">_get_last_token_score</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">scores_per_token</span><span class="p">,</span> <span class="n">mask</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    scores_per_token: [B, T]</span>
+<span class="sd">    mask:             [B, T]   1=valid, 0=pad</span>
+<span class="sd">    returns:          [B]      最后非 pad token 的分</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">last_idx</span> <span class="o">=</span> <span class="n">mask</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">long</span><span class="p">()</span> <span class="o">-</span> <span class="mi">1</span>
+    <span class="k">return</span> <span class="n">scores_per_token</span><span class="p">[</span><span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">scores_per_token</span><span class="o">.</span><span class="n">size</span><span class="p">(</span><span class="mi">0</span><span class="p">)),</span> <span class="n">last_idx</span><span class="p">]</span>
+</code></pre></div>
+
+<h2 class="section" id="012"><span class="secnum">§</span>三个新版（0.12+）改进</h2>
+<h3 id="1-whitened-rewards">1. Whitened rewards</h3>
+<p>老版在 advantage 上做 whitening。新版改成在 reward shaping 后立即 whiten：</p>
+<div class="codehl"><pre><span></span><code><span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="o">.</span><span class="n">whiten_rewards</span><span class="p">:</span>
+    <span class="n">rewards</span> <span class="o">=</span> <span class="p">(</span><span class="n">rewards</span> <span class="o">-</span> <span class="n">rewards</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span> <span class="o">/</span> <span class="p">(</span><span class="n">rewards</span><span class="o">.</span><span class="n">std</span><span class="p">()</span> <span class="o">+</span> <span class="mf">1e-8</span><span class="p">)</span>
+    <span class="n">rewards</span> <span class="o">=</span> <span class="n">rewards</span> <span class="o">*</span> <span class="n">mask</span>                <span class="c1"># 别让 pad 位置参与</span>
+</code></pre></div>
+
+<p>效果：训练更稳，对 KL 系数不那么敏感。</p>
+<h3 id="2-per-token-kl-log">2. Per-token KL log</h3>
+<p>新版会单独 log <code>objective/kl</code>（per-response）和 <code>objective/non_score_reward</code>（KL penalty 部分），方便区分 reward 是来自 RM 还是 KL。这是非常有用的 debug 工具。</p>
+<h3 id="3-vllm">3. 与 vLLM 集成</h3>
+<p>新版可以传 <code>use_vllm=True</code> 把 generation 委托给 vLLM。policy 权重每 step 同步给 vLLM 进程：</p>
+<div class="codehl"><pre><span></span><code><span class="n">config</span> <span class="o">=</span> <span class="n">PPOConfig</span><span class="p">(</span><span class="n">use_vllm</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">vllm_device</span><span class="o">=</span><span class="s2">&quot;auto&quot;</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
+</code></pre></div>
+
+<p>效果：generation 加速 5-10x，是大模型 PPO 跑得动的关键。详见 <a href="../09-engineering/03-vllm-rollout.md">9.3 vLLM rollout</a>。</p>
+<h2 class="section" id="checklist"><span class="secnum">§</span>调试 checklist</h2>
+<p>按顺序排查：</p>
+<ol>
+<li><strong>rollout 是否合理</strong>：手动打印一条 <code>tokenizer.decode(response[0])</code>，看输出长度与内容是否正常。</li>
+<li><strong>score 分布</strong>：scores 应在合理范围（如 RM 训练时的 ±5），不应全是同一个值（说明 RM 没区分能力）或全是 NaN。</li>
+<li><strong>KL 是否非零</strong>：第一个 step 之后 KL 应缓慢上升（policy 开始偏离 ref）。如果一直是 0，多半 ref_policy 没 load 或 share parameters 了。</li>
+<li><strong>clip_frac 是否在 0.1-0.3</strong>：如果 &gt;0.5，降 LR 或减 ppo_epochs。</li>
+<li><strong>value_loss 是否下降</strong>：如果不降，可能 value_model 初始化太离谱（建议从 RM 初始化）。</li>
+<li><strong>response length 暴涨</strong>：reward hacking 信号，立刻停。</li>
+</ol>
+<h2 class="section" id="dropout"><span class="secnum">§</span>一个最容易忽视的细节：dropout</h2>
+<p>PPO 训练时 <strong>policy / value 都要关 dropout</strong>！</p>
+<p>原因：dropout 让 <code>log_probs_old</code>（rollout 时算的）和 <code>log_probs_new</code>（PPO inner-loop 算的）即使在相同参数下也不一致，破坏 importance ratio 的语义。</p>
+<p>TRL 在 <code>PPOTrainer.__init__</code> 里强制设：</p>
+<div class="codehl"><pre><span></span><code><span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="p">[</span><span class="bp">self</span><span class="o">.</span><span class="n">policy</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">value_model</span><span class="p">]:</span>
+    <span class="n">disable_dropout_in_model</span><span class="p">(</span><span class="n">m</span><span class="p">)</span>
+</code></pre></div>
+
+<p>重写 PPO 时<strong>必须</strong>做这件事。</p>
+<h2 class="section" id="generation_config"><span class="secnum">§</span>一个常踩的坑：generation_config</h2>
+<p>policy.generate(...) 默认会用 <code>model.generation_config</code>，里面可能有 <code>do_sample=False</code>（greedy），导致 rollout 全是同一个 response。<strong>必须显式传 <code>do_sample=True, temperature=1.0, top_k=0, top_p=1.0</code></strong>（不要 top_k/top_p 截断，否则 importance ratio 失去意义）。</p>
+<p>TRL 内置 <code>GenerationConfig</code>：</p>
+<div class="codehl"><pre><span></span><code><span class="n">gen_config</span> <span class="o">=</span> <span class="n">GenerationConfig</span><span class="p">(</span>
+    <span class="n">max_new_tokens</span><span class="o">=</span><span class="mi">512</span><span class="p">,</span>
+    <span class="n">do_sample</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">temperature</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span>
+    <span class="n">top_k</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span>
+    <span class="n">top_p</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span>
+    <span class="n">pad_token_id</span><span class="o">=</span><span class="n">tok</span><span class="o">.</span><span class="n">pad_token_id</span><span class="p">,</span>
+<span class="p">)</span>
+</code></pre></div>
+
+<h2 class="section" id="0-1-trl-ppo"><span class="secnum">§</span>从 0 到 1 跑通 TRL PPO</h2>
+<p>前置准备：已完成 SFT（<a href="../../examples/minimal-sft/"><code>./out-sft</code></a>）与 RM（<a href="../../examples/minimal-rm/"><code>./out-rm</code></a>）。</p>
+<p><strong>Step 1 · 检查四模型显存</strong></p>
+<div class="codehl"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoModelForCausalLM</span><span class="p">,</span> <span class="n">AutoModelForSequenceClassification</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">mem</span><span class="p">(</span><span class="n">m</span><span class="p">):</span> <span class="k">return</span> <span class="nb">sum</span><span class="p">(</span><span class="n">p</span><span class="o">.</span><span class="n">numel</span><span class="p">()</span> <span class="o">*</span> <span class="n">p</span><span class="o">.</span><span class="n">element_size</span><span class="p">()</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">m</span><span class="o">.</span><span class="n">parameters</span><span class="p">())</span> <span class="o">/</span> <span class="mf">1e9</span>
+<span class="n">policy</span> <span class="o">=</span> <span class="n">AutoModelForCausalLM</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">&quot;./out-sft&quot;</span><span class="p">,</span> <span class="n">torch_dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span><span class="p">)</span>
+<span class="n">rm</span>     <span class="o">=</span> <span class="n">AutoModelForSequenceClassification</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">&quot;./out-rm&quot;</span><span class="p">,</span> <span class="n">num_labels</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">torch_dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;policy </span><span class="si">{</span><span class="n">mem</span><span class="p">(</span><span class="n">policy</span><span class="p">)</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> GB, reward </span><span class="si">{</span><span class="n">mem</span><span class="p">(</span><span class="n">rm</span><span class="p">)</span><span class="si">:</span><span class="s2">.2f</span><span class="si">}</span><span class="s2"> GB&quot;</span><span class="p">)</span>
+<span class="c1"># policy 3.10 GB, reward 1.03 GB</span>
+<span class="c1"># 4 模型 + 激活 + KV cache ≈ 6 × policy ≈ 18+ GB, BF16 + ZeRO-2 在 40G 卡上可跑</span>
+</code></pre></div>
+
+<p><strong>Step 2 · 启动训练（单卡 40G）</strong></p>
+<div class="codehl"><pre><span></span><code>python<span class="w"> </span>examples/minimal-ppo/train.py<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--policy_path<span class="w"> </span>./out-sft<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--reward_path<span class="w"> </span>./out-rm<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--max_samples<span class="w"> </span><span class="m">256</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--batch_size<span class="w"> </span><span class="m">16</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--mini_batch_size<span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--lr<span class="w"> </span>1e-6<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--kl_coef<span class="w"> </span><span class="m">0</span>.05
+</code></pre></div>
+
+<p><strong>Step 3 · 第一个 batch 的健康日志</strong></p>
+<div class="codehl"><pre><span></span><code>[rollout]
+  prompts=16, gen_max=256, avg_resp_len=192
+[score]
+  reward mean= 0.42, std=1.13, min=-2.17, max=3.04
+[ppo step]
+  policy_loss   = -0.018
+  value_loss    =  0.74
+  approx_kl     =  0.011   (per token)
+  kl_per_resp   =  4.8     (per response)
+  clip_frac     =  0.13
+  entropy       =  3.21
+  grad_norm     =  1.62
+</code></pre></div>
+
+<p><strong>Step 4 · 训练曲线该长什么样</strong></p>
+<table>
+<thead>
+<tr>
+<th>step</th>
+<th>reward mean</th>
+<th>kl/response</th>
+<th>clip_frac</th>
+<th>response_len mean</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>+0.4</td>
+<td>0</td>
+<td>0.10</td>
+<td>192</td>
+</tr>
+<tr>
+<td>50</td>
+<td>+1.8</td>
+<td>6</td>
+<td>0.18</td>
+<td>203</td>
+</tr>
+<tr>
+<td>100</td>
+<td>+2.7</td>
+<td>11</td>
+<td>0.22</td>
+<td>217</td>
+</tr>
+<tr>
+<td>200</td>
+<td>+3.5</td>
+<td>18</td>
+<td>0.24</td>
+<td>224</td>
+</tr>
+<tr>
+<td>400</td>
+<td>+4.1</td>
+<td>24</td>
+<td>0.21</td>
+<td>231</td>
+</tr>
+<tr>
+<td>600</td>
+<td>+4.4</td>
+<td>28</td>
+<td>0.19</td>
+<td>238</td>
+</tr>
+<tr>
+<td>800</td>
+<td>+4.5</td>
+<td>30</td>
+<td>0.17</td>
+<td>243</td>
+</tr>
+</tbody>
+</table>
+<p>健康判定：
+- reward 应<strong>先涨快后趋平</strong>；800 step 后还在 +0.5/100step 速率涨，多半 hacking
+- KL/response 增长但保持 &lt; 50
+- response_len 缓涨 &lt; 20%，超过就要警觉 length hacking
+- clip_frac 维持 0.1–0.3</p>
+<h2 class="section" id="trl-ppo"><span class="secnum">§</span>TRL PPO 问题速查</h2>
+<table>
+<thead>
+<tr>
+<th>症状</th>
+<th>可能根因</th>
+<th>处置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>approx_kl</code> 一直是 0</td>
+<td>ref_model 与 policy 是同一对象</td>
+<td>显式独立加载，不要共享</td>
+</tr>
+<tr>
+<td>reward 不涨 / 抖动剧烈</td>
+<td>LR 太大；RM 太弱；KL 太大</td>
+<td>LR 下调到 1e-7 ~ 5e-7；β 下调；先升级 RM</td>
+</tr>
+<tr>
+<td><code>value_loss</code> 不下降</td>
+<td>value 初始化太离谱</td>
+<td>从 RM 初始化 value model</td>
+</tr>
+<tr>
+<td><code>clip_frac</code> &gt; 0.5</td>
+<td>单步 ratio 偏移过大</td>
+<td>降 LR；减少 ppo_epochs；增大 batch</td>
+</tr>
+<tr>
+<td>生成时 hang / 显存爆</td>
+<td>KV cache 占满；没关 dropout</td>
+<td>强制 <code>disable_dropout_in_model</code>；切 vLLM</td>
+</tr>
+<tr>
+<td><code>response_len</code> 从 200 → 500+</td>
+<td>reward model 偏好长回答</td>
+<td>加 length 归一化；或 ODIN-style 解耦</td>
+</tr>
+<tr>
+<td>reward 涨但 MT-Bench 跌</td>
+<td>reward hacking</td>
+<td>立刻停；加 holdout eval；调大 β</td>
+</tr>
+</tbody>
+</table>
+<h2 class="section" id="vllm-rollout"><span class="secnum">§</span>用 vLLM 把 rollout 提速</h2>
+<p>TRL 0.12+ 支持把 generation 委托给 vLLM：</p>
+<div class="codehl"><pre><span></span><code><span class="n">config</span> <span class="o">=</span> <span class="n">PPOConfig</span><span class="p">(</span>
+    <span class="n">use_vllm</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">vllm_device</span><span class="o">=</span><span class="s2">&quot;auto&quot;</span><span class="p">,</span>
+    <span class="n">vllm_gpu_memory_utilization</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span>
+    <span class="o">...</span>
+<span class="p">)</span>
+</code></pre></div>
+
+<p>效果（Qwen-1.5B, 8 卡 H100）：
+- 原始 generate: ~12 s/batch (b=64, gen=512)
+- vLLM rollout: ~1.5 s/batch
+- 总 step 时间：18 s → 5 s, <strong>3.6×</strong> 端到端加速</p>
+<h2 class="section" id="_3"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>代码：<a href="https://github.com/huggingface/trl/blob/v0.12.0/trl/trainer/ppo_trainer.py"><code>trl/trainer/ppo_trainer.py</code></a>（重点：<code>train()</code> 与 <code>_compute_*</code> 系列）</li>
+<li>代码：<a href="https://github.com/huggingface/trl/blob/v0.12.0/trl/trainer/utils.py"><code>trl/trainer/utils.py:disable_dropout_in_model</code></a></li>
+<li>文档：<a href="https://huggingface.co/docs/trl/ppo_trainer">TRL PPOTrainer 官方文档</a></li>
+<li>实现细节博客：<a href="https://huggingface.co/blog/the_n_implementation_details_of_rlhf_with_ppo">The N Implementation Details of RLHF with PPO</a>（HuggingFace 官方，与 TRL 实现高度对齐）</li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/05-ppo/02-ppo-in-rlhf.html"><div class="direction">← 上一节</div><div class="title">5.2 RLHF 中的 PPO：四模型与 KL 约束</div></a>
+<a class="next" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html"><div class="direction">下一节 →</div><div class="title">5.4 代码剖析：OpenRLHF Ray + vLLM 版 PPO</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8.3 DeepSpeed-Chat：InstructGPT 三阶段参考实现 · 第 8 章 框架横评 · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li class="current"><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">框架与工程</a>
+  <span class="sep">›</span>
+  第 8 章 框架横评
+  <span class="sep">›</span>
+  DeepSpeed-Chat：InstructGPT 三阶段参考实现
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 8.3</div>
+  <h1>8.3 DeepSpeed-Chat：InstructGPT 三阶段参考实现</h1>
+  <div class="meta"><span>第 8 章 框架横评 · 框架与工程</span></div>
+</div>
+
+<p><a href="https://github.com/microsoft/DeepSpeedExamples/tree/master/applications/DeepSpeed-Chat">DeepSpeed-Chat</a> 是微软 2023.04 开源的 RLHF 框架，严格按 InstructGPT 三阶段范式实现，是历史最早的"完整复现"。2024 年后已基本被 TRL / OpenRLHF 超越，但作为参考实现仍然有价值——结构清晰，与论文一一对应。</p>
+<h2 class="section" id="_1"><span class="secnum">§</span>一句话定位</h2>
+<p><strong>DeepSpeed-Chat = 严格对应论文的三阶段 RLHF + DeepSpeed ZeRO 优化</strong>。</p>
+<h2 class="section" id="_2"><span class="secnum">§</span>目录结构</h2>
+<pre class="diagram">DeepSpeed-Chat/
+├── training/
+│   ├── step1_supervised_finetuning/    # SFT
+│   ├── step2_reward_model_finetuning/  # RM
+│   └── step3_rlhf_finetuning/          # PPO
+└── inference/
+</pre>
+
+<p>三个 step 一一对应论文三阶段，每个目录是独立可跑的 trainer。</p>
+<h2 class="section" id="_3"><span class="secnum">§</span>三阶段一键脚本</h2>
+<div class="codehl"><pre><span></span><code><span class="nb">cd</span><span class="w"> </span>applications/DeepSpeed-Chat
+
+<span class="c1"># Step 1: SFT</span>
+python<span class="w"> </span>train.py<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--actor-model<span class="w"> </span>facebook/opt-1.3b<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--reward-model<span class="w"> </span>facebook/opt-350m<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--deployment-type<span class="w"> </span>single_gpu<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--step<span class="w"> </span><span class="m">1</span>
+
+<span class="c1"># Step 2: RM</span>
+python<span class="w"> </span>train.py<span class="w"> </span>...<span class="w"> </span>--step<span class="w"> </span><span class="m">2</span>
+
+<span class="c1"># Step 3: PPO</span>
+python<span class="w"> </span>train.py<span class="w"> </span>...<span class="w"> </span>--step<span class="w"> </span><span class="m">3</span>
+</code></pre></div>
+
+<p>这是 RLHF 历史上第一次有"一键复现 InstructGPT"的脚本，2023 年初引起广泛关注。</p>
+<h2 class="section" id="step-3ppo"><span class="secnum">§</span>Step 3（PPO）的核心实现</h2>
+<p><code>training/step3_rlhf_finetuning/main.py</code> 主循环精简：</p>
+<div class="codehl"><pre><span></span><code><span class="k">for</span> <span class="n">epoch</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">num_train_epochs</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">step</span><span class="p">,</span> <span class="n">batch_prompt</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">prompt_train_dataloader</span><span class="p">):</span>
+        <span class="c1"># 1. Rollout</span>
+        <span class="n">out</span> <span class="o">=</span> <span class="n">trainer</span><span class="o">.</span><span class="n">generate_experience</span><span class="p">(</span><span class="n">batch_prompt</span><span class="p">[</span><span class="s2">&quot;prompt&quot;</span><span class="p">],</span> 
+                                          <span class="n">batch_prompt</span><span class="p">[</span><span class="s2">&quot;prompt_att_mask&quot;</span><span class="p">])</span>
+        <span class="c1"># out 包含 prompts, responses, log_probs, ref_log_probs, values, rewards</span>
+
+        <span class="c1"># 2. PPO update</span>
+        <span class="k">for</span> <span class="n">ppo_ep</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">args</span><span class="o">.</span><span class="n">ppo_epochs</span><span class="p">):</span>
+            <span class="n">actor_loss</span><span class="p">,</span> <span class="n">critic_loss</span> <span class="o">=</span> <span class="n">trainer</span><span class="o">.</span><span class="n">train_rlhf</span><span class="p">(</span><span class="n">out</span><span class="p">)</span>
+
+        <span class="c1"># 3. Optionally: unsupervised loss（保留预训练能力）</span>
+        <span class="k">if</span> <span class="n">unsupervised_dataloader</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">unsup_batch</span> <span class="o">=</span> <span class="nb">next</span><span class="p">(</span><span class="n">unsup_iter</span><span class="p">)</span>
+            <span class="n">unsup_loss</span> <span class="o">=</span> <span class="n">trainer</span><span class="o">.</span><span class="n">train_unsupervised</span><span class="p">(</span><span class="n">unsup_batch</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
+</code></pre></div>
+
+<p><strong>注意 <code>train_unsupervised</code></strong>——DeepSpeed-Chat 实现了 InstructGPT 论文里的 "PPO-ptx" 变体：在 PPO 同时加一项 pretrain loss（cross-entropy on 通用语料），防止 alignment tax（对齐税）。</p>
+<p>这个细节在很多复现里被省略，但 InstructGPT 论文报告说能挽回部分 base capability。</p>
+<h2 class="section" id="generate_experience"><span class="secnum">§</span><code>generate_experience</code> 详解</h2>
+<div class="codehl"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">generate_experience</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prompts</span><span class="p">,</span> <span class="n">prompt_mask</span><span class="p">):</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+    <span class="c1"># 1) Actor 采样</span>
+    <span class="n">seq</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">actor_model</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="n">prompts</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
+
+    <span class="c1"># 2) 计算 logp, ref_logp</span>
+    <span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">():</span>
+        <span class="n">output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">actor_model</span><span class="p">(</span><span class="n">seq</span><span class="p">,</span> <span class="n">attention_mask</span><span class="o">=</span><span class="n">attention_mask</span><span class="p">)</span>
+        <span class="n">logprobs</span> <span class="o">=</span> <span class="n">gather_log_probs</span><span class="p">(</span><span class="n">output</span><span class="o">.</span><span class="n">logits</span><span class="p">[:,</span> <span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">seq</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:])</span>
+
+        <span class="n">output_ref</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">ref_model</span><span class="p">(</span><span class="n">seq</span><span class="p">,</span> <span class="n">attention_mask</span><span class="o">=</span><span class="n">attention_mask</span><span class="p">)</span>
+        <span class="n">ref_logprobs</span> <span class="o">=</span> <span class="n">gather_log_probs</span><span class="p">(</span><span class="n">output_ref</span><span class="o">.</span><span class="n">logits</span><span class="p">[:,</span> <span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">seq</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:])</span>
+
+        <span class="c1"># 3) Reward &amp; values</span>
+        <span class="n">reward_score</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reward_model</span><span class="o">.</span><span class="n">forward_value</span><span class="p">(</span><span class="n">seq</span><span class="p">,</span> <span class="o">...</span><span class="p">)[</span><span class="s2">&quot;chosen_end_scores&quot;</span><span class="p">]</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">critic_model</span><span class="o">.</span><span class="n">forward_value</span><span class="p">(</span><span class="n">seq</span><span class="p">,</span> <span class="o">...</span><span class="p">)[</span><span class="s2">&quot;values&quot;</span><span class="p">][:,</span> <span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+
+    <span class="bp">self</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s1">&#39;prompts&#39;</span><span class="p">:</span> <span class="n">prompts</span><span class="p">,</span> <span class="s1">&#39;logprobs&#39;</span><span class="p">:</span> <span class="n">logprobs</span><span class="p">,</span> <span class="s1">&#39;ref_logprobs&#39;</span><span class="p">:</span> <span class="n">ref_logprobs</span><span class="p">,</span>
+        <span class="s1">&#39;value&#39;</span><span class="p">:</span> <span class="n">values</span><span class="p">,</span> <span class="s1">&#39;rewards&#39;</span><span class="p">:</span> <span class="n">reward_score</span><span class="p">,</span> <span class="o">...</span>
+    <span class="p">}</span>
+</code></pre></div>
+
+<p><code>gather_log_probs</code> 就是从 logits 里 gather 出每个真实 token 的 log prob。这段代码与 5.3 节讲的 TRL 完全一致——证明这是行业共识。</p>
+<h2 class="section" id="train_rlhf"><span class="secnum">§</span><code>train_rlhf</code> 核心</h2>
+<div class="codehl"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">train_rlhf</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">inputs</span><span class="p">):</span>
+    <span class="n">prompt_length</span> <span class="o">=</span> <span class="n">inputs</span><span class="p">[</span><span class="s2">&quot;prompts&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">size</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">start</span> <span class="o">=</span> <span class="n">prompt_length</span> <span class="o">-</span> <span class="mi">1</span>
+
+    <span class="n">action_mask</span> <span class="o">=</span> <span class="o">...</span>   <span class="c1"># response 部分为 1</span>
+
+    <span class="c1"># 1) 重新算当前 policy 的 log_p</span>
+    <span class="n">output</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">actor_model</span><span class="p">(</span><span class="n">seq</span><span class="p">,</span> <span class="n">attention_mask</span><span class="o">=</span><span class="n">attn_mask</span><span class="p">)</span>
+    <span class="n">actor_logprobs</span> <span class="o">=</span> <span class="n">gather_log_probs</span><span class="p">(</span><span class="n">output</span><span class="o">.</span><span class="n">logits</span><span class="p">[:,</span> <span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">],</span> <span class="n">seq</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:])</span>
+
+    <span class="c1"># 2) Reward shaping: KL penalty + final score</span>
+    <span class="n">old_rewards</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">compute_rewards</span><span class="p">(</span><span class="n">prompts</span><span class="p">,</span> 
+                                       <span class="n">inputs</span><span class="p">[</span><span class="s2">&quot;logprobs&quot;</span><span class="p">],</span> 
+                                       <span class="n">inputs</span><span class="p">[</span><span class="s2">&quot;ref_logprobs&quot;</span><span class="p">],</span>
+                                       <span class="n">inputs</span><span class="p">[</span><span class="s2">&quot;rewards&quot;</span><span class="p">],</span> 
+                                       <span class="n">action_mask</span><span class="p">)</span>
+
+    <span class="c1"># 3) GAE</span>
+    <span class="n">advantages</span><span class="p">,</span> <span class="n">returns</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">get_advantages_and_returns</span><span class="p">(</span>
+        <span class="n">values</span><span class="o">=</span><span class="n">inputs</span><span class="p">[</span><span class="s2">&quot;value&quot;</span><span class="p">],</span> <span class="n">rewards</span><span class="o">=</span><span class="n">old_rewards</span><span class="p">,</span> <span class="n">start</span><span class="o">=</span><span class="n">start</span>
+    <span class="p">)</span>
+
+    <span class="c1"># 4) Actor loss (clipped surrogate)</span>
+    <span class="n">log_ratio</span> <span class="o">=</span> <span class="p">(</span><span class="n">actor_logprobs</span> <span class="o">-</span> <span class="n">inputs</span><span class="p">[</span><span class="s2">&quot;logprobs&quot;</span><span class="p">])</span> <span class="o">*</span> <span class="n">action_mask</span>
+    <span class="n">ratio</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">exp</span><span class="p">(</span><span class="n">log_ratio</span><span class="p">)</span>
+    <span class="n">pg_loss1</span> <span class="o">=</span> <span class="o">-</span><span class="n">advantages</span> <span class="o">*</span> <span class="n">ratio</span>
+    <span class="n">pg_loss2</span> <span class="o">=</span> <span class="o">-</span><span class="n">advantages</span> <span class="o">*</span> <span class="n">torch</span><span class="o">.</span><span class="n">clamp</span><span class="p">(</span><span class="n">ratio</span><span class="p">,</span> <span class="mf">1.0</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">cliprange</span><span class="p">,</span> <span class="mf">1.0</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">cliprange</span><span class="p">)</span>
+    <span class="n">pg_loss</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">max</span><span class="p">(</span><span class="n">pg_loss1</span><span class="p">,</span> <span class="n">pg_loss2</span><span class="p">)</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">/</span> <span class="n">action_mask</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+
+    <span class="c1"># 5) Critic loss (clipped value)</span>
+    <span class="n">values</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">critic_model</span><span class="o">.</span><span class="n">forward_value</span><span class="p">(</span><span class="n">seq</span><span class="p">,</span> <span class="o">...</span><span class="p">)[</span><span class="s2">&quot;values&quot;</span><span class="p">][:,</span> <span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">vf_loss</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">critic_loss_fn</span><span class="p">(</span><span class="n">values</span><span class="p">[:,</span> <span class="n">start</span><span class="p">:],</span> <span class="n">old_values</span><span class="p">[:,</span> <span class="n">start</span><span class="p">:],</span> 
+                                   <span class="n">returns</span><span class="p">,</span> <span class="n">action_mask</span><span class="p">)</span>
+
+    <span class="c1"># 6) Update</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">actor_model</span><span class="o">.</span><span class="n">backward</span><span class="p">(</span><span class="n">pg_loss</span><span class="p">)</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">actor_model</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">critic_model</span><span class="o">.</span><span class="n">backward</span><span class="p">(</span><span class="n">vf_loss</span><span class="p">)</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">critic_model</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
+</code></pre></div>
+
+<p>这就是 PPO RLHF 的全部。<strong>与 TRL 比少了：vLLM、accelerate 抽象、多 loss_type 切换。多了：pretrain loss 选项、明确的 actor/critic 分离写法。</strong></p>
+<h2 class="section" id="compute_rewards"><span class="secnum">§</span><code>compute_rewards</code> 与教学价值</h2>
+<div class="codehl"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">compute_rewards</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prompts</span><span class="p">,</span> <span class="n">log_probs</span><span class="p">,</span> <span class="n">ref_log_probs</span><span class="p">,</span> <span class="n">reward_score</span><span class="p">,</span> <span class="n">action_mask</span><span class="p">):</span>
+    <span class="n">kl_divergence_estimate</span> <span class="o">=</span> <span class="o">-</span><span class="bp">self</span><span class="o">.</span><span class="n">kl_ctl</span> <span class="o">*</span> <span class="p">(</span><span class="n">log_probs</span> <span class="o">-</span> <span class="n">ref_log_probs</span><span class="p">)</span>
+    <span class="n">rewards</span> <span class="o">=</span> <span class="n">kl_divergence_estimate</span>
+    <span class="n">start</span> <span class="o">=</span> <span class="n">prompts</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">-</span> <span class="mi">1</span>
+    <span class="n">ends</span> <span class="o">=</span> <span class="n">start</span> <span class="o">+</span> <span class="n">action_mask</span><span class="p">[:,</span> <span class="n">start</span><span class="p">:]</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="o">+</span> <span class="mi">1</span>
+    <span class="n">reward_clip</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">clamp</span><span class="p">(</span><span class="n">reward_score</span><span class="p">,</span> <span class="o">-</span><span class="bp">self</span><span class="o">.</span><span class="n">clip_reward_value</span><span class="p">,</span> <span class="bp">self</span><span class="o">.</span><span class="n">clip_reward_value</span><span class="p">)</span>
+    <span class="n">batch_size</span> <span class="o">=</span> <span class="n">log_probs</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+    <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">batch_size</span><span class="p">):</span>
+        <span class="n">rewards</span><span class="p">[</span><span class="n">j</span><span class="p">,</span> <span class="n">start</span><span class="p">:</span><span class="n">ends</span><span class="p">[</span><span class="n">j</span><span class="p">]][</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+=</span> <span class="n">reward_clip</span><span class="p">[</span><span class="n">j</span><span class="p">]</span>
+    <span class="k">return</span> <span class="n">rewards</span>
+</code></pre></div>
+
+<p>每行都对应论文公式一项：
+- <code>kl_divergence_estimate</code>：每个 token 的 KL penalty
+- <code>reward_clip</code>：避免 RM 输出极端值
+- 最后一个 response token 处加上 RM 分数</p>
+<p>这段就是 InstructGPT 全部 reward shaping 的实现。</p>
+<h2 class="section" id="hybrid-enginedeepspeed"><span class="secnum">§</span>Hybrid Engine：DeepSpeed 的杀手锏</h2>
+<p>DeepSpeed-Chat 引入 <strong>Hybrid Engine</strong> 概念——同一个 actor 模型，<strong>训练时用 ZeRO-3，推理（generate）时切回 ZeRO-1 + tensor parallel</strong>，规避 ZeRO-3 在 generate 时的低效。</p>
+<div class="codehl"><pre><span></span><code><span class="c1"># 训练</span>
+<span class="bp">self</span><span class="o">.</span><span class="n">actor_model</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>              <span class="c1"># ZeRO-3 mode</span>
+
+<span class="c1"># Rollout</span>
+<span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">():</span>
+    <span class="n">seq</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">actor_model</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="n">prompts</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>  <span class="c1"># 自动切到 inference mode</span>
+</code></pre></div>
+
+<p>这是 vLLM 出现之前的最佳方案。今天 vLLM 几乎全面替代了 Hybrid Engine，但思想值得了解。</p>
+<h2 class="section" id="deepspeed-chat"><span class="secnum">§</span>为什么今天不再首选 DeepSpeed-Chat</h2>
+<ol>
+<li><strong>维护更新慢</strong>：2024 年起更新频率明显下降</li>
+<li><strong>vLLM 集成晚</strong>：仍依赖 Hybrid Engine，性能落后</li>
+<li><strong>算法只支持 InstructGPT 范式</strong>：DPO / GRPO / KTO 都没有</li>
+<li><strong>代码不够工程化</strong>：硬编码多，难以扩展</li>
+</ol>
+<p>但作为学习材料它仍是无可替代的——结构和论文 1:1 对齐。</p>
+<h2 class="section" id="_4"><span class="secnum">§</span>关键源码索引</h2>
+<p>想彻底理解 PPO RLHF 时，DeepSpeed-Chat 里的核心 5 个文件：</p>
+<ol>
+<li><code>training/step3_rlhf_finetuning/main.py</code>（主循环）</li>
+<li><code>training/utils/model/model_utils.py</code> — <code>RewardModel</code>，RM 用 sequence classification 头的标准实现</li>
+<li><code>training/utils/utils.py</code> — <code>gather_log_probs</code></li>
+<li><code>training/step3_rlhf_finetuning/ppo_trainer.py</code> — <code>train_rlhf</code> 与 <code>compute_rewards</code></li>
+<li><code>training/step3_rlhf_finetuning/ppo_trainer.py</code> — <code>get_advantages_and_returns</code>（GAE）</li>
+</ol>
+<h2 class="section" id="reward-model-forward"><span class="secnum">§</span>一段经典的 "Reward Model 的 forward"</h2>
+<p><code>training/utils/model/reward_model.py</code>：</p>
+<div class="codehl"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">RewardModel</span><span class="p">(</span><span class="n">nn</span><span class="o">.</span><span class="n">Module</span><span class="p">):</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">base_model</span><span class="p">,</span> <span class="n">tokenizer</span><span class="p">,</span> <span class="n">num_padding_at_beginning</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
+        <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__init__</span><span class="p">()</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">config</span> <span class="o">=</span> <span class="n">base_model</span><span class="o">.</span><span class="n">config</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">v_head</span> <span class="o">=</span> <span class="n">nn</span><span class="o">.</span><span class="n">Linear</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">n_embd</span><span class="p">,</span> <span class="mi">1</span><span class="p">,</span> <span class="n">bias</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">rwtransformer</span> <span class="o">=</span> <span class="n">base_model</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">PAD_ID</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="o">.</span><span class="n">pad_token_id</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">forward_value</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">input_ids</span><span class="p">,</span> <span class="n">attention_mask</span><span class="p">,</span> <span class="n">prompt_length</span><span class="o">=</span><span class="mi">0</span><span class="p">):</span>
+        <span class="n">transformer_outputs</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">rwtransformer</span><span class="p">(</span><span class="n">input_ids</span><span class="p">,</span> <span class="n">attention_mask</span><span class="o">=</span><span class="n">attention_mask</span><span class="p">)</span>
+        <span class="n">hidden_states</span> <span class="o">=</span> <span class="n">transformer_outputs</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">v_head</span><span class="p">(</span><span class="n">hidden_states</span><span class="p">)</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+        <span class="c1"># 取最后一个非 pad 位置</span>
+        <span class="o">...</span>
+        <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;values&quot;</span><span class="p">:</span> <span class="n">values</span><span class="p">,</span> <span class="s2">&quot;chosen_end_scores&quot;</span><span class="p">:</span> <span class="n">chosen_end_scores</span><span class="p">}</span>
+</code></pre></div>
+
+<p>注意 <code>values</code> 同时返回了 <strong>token-level</strong> 与 <strong>end score</strong>——前者用于 GAE，后者用于 final reward。这是 RM/Critic 共用一份模型的实现（早期常见做法，今天通常分开）。</p>
+<h2 class="section" id="_5"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>仓库：<a href="https://github.com/microsoft/DeepSpeedExamples/tree/master/applications/DeepSpeed-Chat">microsoft/DeepSpeedExamples/applications/DeepSpeed-Chat</a></li>
+<li>论文：Yao et al., <em>DeepSpeed-Chat: Easy, Fast and Affordable RLHF Training of ChatGPT-like Models at All Scales</em>, 2023</li>
+<li>论文：Rajbhandari et al., <em>ZeRO</em>, 2020</li>
+<li>论文：Ouyang et al., <em>Training language models to follow instructions with human feedback</em>（InstructGPT）, 2022（与 DS-Chat 的 step3 严格对应）</li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/08-frameworks/02-openrlhf.html"><div class="direction">← 上一节</div><div class="title">8.2 OpenRLHF</div></a>
+<a class="next" href="../../docs/08-frameworks/04-verl.html"><div class="direction">下一节 →</div><div class="title">8.4 veRL</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

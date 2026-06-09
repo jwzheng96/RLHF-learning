@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.2 偏好数据的采集与质量控制 · 第 4 章 Reward Modeling · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li class="current"><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">三阶段范式</a>
+  <span class="sep">›</span>
+  第 4 章 Reward Modeling
+  <span class="sep">›</span>
+  偏好数据的采集与质量控制
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 4.2</div>
+  <h1>4.2 偏好数据的采集与质量控制</h1>
+  <div class="meta"><span>第 4 章 Reward Modeling · 三阶段范式</span></div>
+</div>
+
+<p>「<strong>RLHF 的天花板是 reward model；RM 的天花板是偏好数据</strong>」。下面是一份从 0 到 1 的偏好数据工程指南。</p>
+<h2 class="section" id="_1"><span class="secnum">§</span>偏好数据的来源谱系</h2>
+<table>
+<thead>
+<tr>
+<th>来源</th>
+<th>代表</th>
+<th>单条成本</th>
+<th>量级</th>
+<th>噪声</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>专业标注员</td>
+<td>Anthropic HH</td>
+<td>$1–10 / 条</td>
+<td>1w – 10w</td>
+<td>低</td>
+</tr>
+<tr>
+<td>众包平台</td>
+<td>Scale, MTurk</td>
+<td>$0.1–1 / 条</td>
+<td>10w</td>
+<td>中</td>
+</tr>
+<tr>
+<td>开源社区</td>
+<td>OpenAssistant</td>
+<td>志愿者</td>
+<td>1w</td>
+<td>中</td>
+</tr>
+<tr>
+<td>强 LLM 自动</td>
+<td>UltraFeedback, RLAIF</td>
+<td>$0.001–0.01 / 条</td>
+<td>100w+</td>
+<td>中-高（取决于 judge）</td>
+</tr>
+<tr>
+<td>用户反馈</td>
+<td>thumbs up/down 日志</td>
+<td>几乎零</td>
+<td>海量</td>
+<td>高（biased、稀疏）</td>
+</tr>
+<tr>
+<td>可验证信号</td>
+<td>单元测试通过 / 数学校验</td>
+<td>几乎零</td>
+<td>海量</td>
+<td>低（但仅特定任务）</td>
+</tr>
+</tbody>
+</table>
+<h2 class="section" id="_2"><span class="secnum">§</span>采集流程：以专业标注为例</h2>
+<pre class="diagram">1. Prompt pool
+       ↓ （多模型 / 多温度采样）
+2. K-way generation
+       ↓
+3. Anonymize &amp; shuffle
+       ↓
+4. 标注员独立排序 / 评分
+       ↓ （多标注员 → IAA 计算）
+5. 共识聚合
+       ↓
+6. 质检 (10% sample audit)
+       ↓
+7. 入库
+</pre>
+
+<h3 id="prompt">Prompt 池构造</h3>
+<p>prompt 必须<strong>覆盖目标分布</strong>。Bad practice 是只用 SFT 训练集的 prompt——这样 RM 只学到现有分布的判断，看不到 PPO 探索区。</p>
+<p>实践上：
+- 60% real user queries (脱敏)
+- 20% 合成 instruction (Self-Instruct)
+- 10% safety / red-teaming prompts
+- 10% domain-specific (code/math/long-context)</p>
+<h3 id="response">Response 生成</h3>
+<p><strong>多模型采样</strong> 是关键——单一模型的样本太相似，区分度低。建议：</p>
+<pre class="diagram">Model A (策略本身 SFT)           ────┐
+Model B (强 baseline，如 GPT-4o)  ────┤
+Model C (弱模型，如 Qwen-0.5B)    ────┼─→ shuffled K-tuple
+Model D (策略本身 + 高 temperature)  ──┘
+</pre>
+
+<p>K 通常 4-6。多模型保证响应间真有差异，让标注员能区分。</p>
+<div class="callout tip"><span class="label">工业实践</span><p><strong>别让两个完全相同模型在不同 temperature 下生成 K 个回答</strong>。它们风格高度相似，标注员要么随便挑、要么按表面特征（长度、emoji 数量）打分，污染 RM。</p>
+</div>
+<h3 id="ui">标注 UI 设计要点</h3>
+<ul>
+<li><strong>盲评</strong>：完全隐藏来源模型。</li>
+<li><strong>统一格式</strong>：所有回答相同字体大小、相同最大长度展示。</li>
+<li><strong>维度提示</strong>：明确告诉标注员评判维度（helpful / harmless / honest / fluent ...）。</li>
+<li><strong>快捷键</strong>：A 比 B 好用 <code>1</code>，B 比 A 好用 <code>2</code>，相当用 <code>3</code>，都烂用 <code>4</code>。</li>
+<li><strong>强制理由</strong>：困难样本要求填一句话，事后审计用。</li>
+</ul>
+<h2 class="section" id="iaa"><span class="secnum">§</span>标注质量度量：IAA</h2>
+<p><strong>Inter-Annotator Agreement (IAA)</strong> 是评估数据质量的核心指标。常用：</p>
+<ul>
+<li><strong>Cohen's κ</strong>（两标注员）</li>
+<li><strong>Fleiss' κ</strong>（多标注员）</li>
+<li><strong>Krippendorff's α</strong>（处理缺失）</li>
+</ul>
+<p>经验值：
+- κ &lt; 0.4：质量很差，标准说明书写得不清楚或任务太主观
+- 0.4 ≤ κ &lt; 0.6：中等，可用但要小心
+- κ ≥ 0.6：好</p>
+<p>实际 RLHF 偏好任务的 IAA 通常在 0.55-0.75 之间——人类对"哪个回答更好"本来就不完全一致。</p>
+<div class="codehl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">sklearn.metrics</span><span class="w"> </span><span class="kn">import</span> <span class="n">cohen_kappa_score</span>
+<span class="n">kappa</span> <span class="o">=</span> <span class="n">cohen_kappa_score</span><span class="p">(</span><span class="n">annotator1_labels</span><span class="p">,</span> <span class="n">annotator2_labels</span><span class="p">)</span>
+</code></pre></div>
+
+<h2 class="section" id="_3"><span class="secnum">§</span>噪声鲁棒训练技巧</h2>
+<p>数据有噪声不可避免。两个常用应对：</p>
+<h3 id="label-smoothing">Label smoothing</h3>
+<p>把硬标签 1 改成 0.95（rest 平摊给 negative 类）。BT loss 变成：</p>
+<p>$$
+\mathcal{L} = -(1-\epsilon)\log\sigma(r_w - r_l) - \epsilon \log\sigma(r_l - r_w)
+$$</p>
+<p>DPO 论文也用了相同思想（<code>cDPO</code>，conservative DPO）。</p>
+<h3 id="_4">一致性过滤</h3>
+<p>用一个粗糙的 baseline RM 给所有训练对打分，<strong>丢掉那些 baseline 都不同意的</strong>（可能标错了）。简单粗暴但有效。</p>
+<h2 class="section" id="llm-as-judge"><span class="secnum">§</span>LLM-as-Judge 偏好生成</h2>
+<p><strong>UltraFeedback</strong> 是这个范式的代表——让 GPT-4 给候选回答打 1-10 分，构造大规模偏好数据。</p>
+<p>模板（简化）：</p>
+<div class="codehl"><pre><span></span><code>You are evaluating responses on these aspects:
+- Helpfulness
+- Truthfulness
+- Honesty
+- Following instructions
+
+Score each response from 1 to 10, then briefly justify.
+
+Prompt: {prompt}
+
+Response A: {response_a}
+Response B: {response_b}
+Response C: {response_c}
+Response D: {response_d}
+
+Output JSON: {&quot;scores&quot;: [a, b, c, d], &quot;rationale&quot;: &quot;...&quot;}
+</code></pre></div>
+
+<p>然后取 max-score 为 chosen，min-score 为 rejected。</p>
+<p><strong>已知 bias</strong>：
+- <strong>位置偏好（position bias）</strong>：判官倾向于第一个回答。对策：随机打乱位置后取多次平均。
+- <strong>长度偏好</strong>：判官倾向于更长的回答。对策：减去 length 项 / 长度归一化。
+- <strong>同源偏好</strong>：GPT 系 judge 偏好 GPT 系输出。对策：用多个不同家族 judge 投票。
+- <strong>风格偏好</strong>：偏好 markdown、列表、emoji。对策：在 system prompt 明确告知"不要被风格影响"。</p>
+<p>详见 Zheng et al. <em>Judging LLM-as-a-judge</em>。</p>
+<div class="callout tip"><span class="label">工业实践</span><p><strong>永远</strong> 至少抽 5% 让人工 review LLM judge 的结果。我们见过项目花几百美金调用 GPT-4 生成 50w 偏好对，结果 30% 是 judge 对 prompt 理解错误产生的垃圾——这部分送进 RM 会让 RM 学一些奇怪的"GPT-4 的怪癖"。</p>
+</div>
+<h2 class="section" id="rewardbench-rm"><span class="secnum">§</span>RewardBench：评估你的 RM</h2>
+<p><a href="https://huggingface.co/spaces/allenai/reward-bench">RewardBench</a> 是 Allen AI 出的 RM 评测榜，包含四个维度：Chat / Chat-Hard / Safety / Reasoning。</p>
+<div class="codehl"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>rewardbench
+rewardbench<span class="w"> </span>--model<span class="w"> </span>your-rm-path<span class="w"> </span>--batch_size<span class="w"> </span><span class="m">8</span>
+</code></pre></div>
+
+<p>返回每个类别准确率，类似：</p>
+<pre class="diagram">Chat:        0.93
+Chat-Hard:   0.45    ← 这一项最难，多数 RM 在 0.4-0.6
+Safety:      0.86
+Reasoning:   0.78
+Average:     0.755
+</pre>
+
+<div class="callout tip"><span class="label">工业实践</span><p>Chat-Hard 是 RM 真正区分能力的体现——简单 chat 大家都高分。如果你的 RM 在 Chat-Hard 上 &lt; 50%，PPO 阶段一定会出问题，先回去优化数据。</p>
+</div>
+<h2 class="section" id="helpsteer"><span class="secnum">§</span>HelpSteer 多维度评分范式</h2>
+<p>NVIDIA HelpSteer 用 <strong>5 个维度（helpfulness / correctness / coherence / complexity / verbosity）分别打 0-4 分</strong>，更细颗粒度。然后训 RM 输出 5 个标量，PPO 阶段做加权求和。</p>
+<p>优点：可解释、可调整目标。
+缺点：标注成本更高，每条要标 5 维。</p>
+<p>对应模型：<code>nvidia/HelpSteer2-Reward-Model</code>，输出 shape <code>[B, 5]</code>。</p>
+<h2 class="section" id="_5"><span class="secnum">§</span>偏好数据的存储与版本管理</h2>
+<p>工业上偏好数据是核心资产。建议：</p>
+<ul>
+<li>用 <strong>HuggingFace Datasets 格式</strong> 存（Parquet），方便流式加载</li>
+<li><strong>不可变 + 版本号</strong>：每次新增不覆盖，建 <code>v1.0</code> / <code>v1.1</code> 子目录</li>
+<li><strong>元数据</strong>：每条记录 annotator_id / model_version / time / pref_strength</li>
+<li>用 <a href="https://dvc.org">DVC</a> 或 <a href="https://lakefs.io">LakeFS</a> 做版本控制</li>
+</ul>
+<h2 class="section" id="_6"><span class="secnum">§</span>数据飞轮</h2>
+<p>工业 RLHF 不是"训一次就完"，而是数据 → 模型 → 用户反馈 → 数据 的循环：</p>
+<pre class="diagram">模型上线 → 用户 thumbs up/down → 收集 hard cases → 人工标注 → 增量训 RM → 增量训 policy → 上线...
+</pre>
+
+<p>每轮 1-2 周。这是 ChatGPT / Claude / Gemini 这种产品快速变好的核心机制。</p>
+<h2 class="section" id="_7"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>论文：Bai et al., <em>Training a Helpful and Harmless Assistant with RLHF</em>, 2022（Anthropic HH 数据集论文）</li>
+<li>论文：Cui et al., <em>UltraFeedback: Boosting Language Models with High-quality Feedback</em>, 2023</li>
+<li>论文：Wang et al., <em>HelpSteer / HelpSteer2</em>, 2023-2024</li>
+<li>论文：Zheng et al., <em>Judging LLM-as-a-judge with MT-Bench and Chatbot Arena</em>, 2023</li>
+<li>工具：<a href="https://github.com/allenai/reward-bench">RewardBench</a></li>
+<li>工具：<a href="https://argilla.io/">Argilla</a> 开源偏好数据标注平台</li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/04-reward-modeling/01-rm-theory.html"><div class="direction">← 上一节</div><div class="title">4.1 偏好数据与 Bradley-Terry</div></a>
+<a class="next" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html"><div class="direction">下一节 →</div><div class="title">4.3 代码剖析：TRL RewardTrainer</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

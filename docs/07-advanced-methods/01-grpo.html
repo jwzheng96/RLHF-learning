@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7.1 GRPO（DeepSeek 系列在用） · 第 7 章 进阶方法 · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li class="current"><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">现代偏好优化</a>
+  <span class="sep">›</span>
+  第 7 章 进阶方法
+  <span class="sep">›</span>
+  GRPO（DeepSeek 系列在用）
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 7.1</div>
+  <h1>7.1 GRPO（DeepSeek 系列在用）</h1>
+  <div class="meta"><span>第 7 章 进阶方法 · 现代偏好优化</span></div>
+</div>
+
+<p><strong>GRPO（Group Relative Policy Optimization）</strong> 由 DeepSeek 在 <em>DeepSeekMath</em> 论文（2024.02）提出，后被 DeepSeek-V3 / R1 大规模应用，是 2024-2025 年最重要的 RLHF 算法之一。</p>
+<p>它的核心创新一句话：<strong>用「同 prompt 多 sample 的相对得分」做 advantage，去掉 critic</strong>。</p>
+<h2 class="section" id="ppo-critic"><span class="secnum">§</span>动机：PPO 的 critic 是个累赘</h2>
+<p>PPO 四模型架构里，critic（value model）有几个痛点：
+1. <strong>占额外训练显存</strong>（4 模型变 3 模型省 25%）
+2. <strong>难训练</strong>：value 学的是 expected return，监督信号稀疏
+3. <strong>bias-variance tradeoff 难调</strong>：GAE 的 λ 是个不直观的超参</p>
+<p>GRPO 的想法：既然只有最后一个 token 有 reward（response-level），不如对<strong>同一个 prompt 采 G 个 response</strong>，用它们的 reward 均值作为 baseline。</p>
+<h2 class="section" id="grpo"><span class="secnum">§</span>GRPO 的核心机制</h2>
+<p>对每个 prompt $x$，<strong>采 G 个 response</strong> $y_1, \dots, y_G$（用当前 policy），得到对应 reward $r_1, \dots, r_G$。</p>
+<p><strong>Group-relative advantage</strong>：</p>
+<p>$$
+A_i = \frac{r_i - \mathrm{mean}(r_1, \dots, r_G)}{\mathrm{std}(r_1, \dots, r_G)}
+$$</p>
+<p>直觉：在一组同 prompt 的 response 里，比平均好的标 +，比平均差的标 -。<strong>这是天然的 baseline</strong>，不需要 value model。</p>
+<p>把这个 advantage 应用到 response 里 <strong>所有 token</strong>（不是 token-level GAE），然后跑 PPO-style clip：</p>
+<p>$$
+\mathcal{L}_{\text{GRPO}}(\theta) = -\frac{1}{G}\sum_{i=1}^{G} \frac{1}{|y_i|}\sum_{t=1}^{|y_i|} \min\!\bigl(\rho_{i,t} A_i, \; \mathrm{clip}(\rho_{i,t}, 1\pm\epsilon) A_i\bigr) + \beta \cdot \mathrm{KL}(\pi_\theta \,\|\, \pi_{\text{ref}})
+$$</p>
+<p>其中：
+- $\rho_{i,t} = \pi_\theta(y_{i,t}|x, y_{i,&lt;t}) / \pi_{\theta_{\text{old}}}(y_{i,t}|x, y_{i,&lt;t})$
+- KL 直接放进 loss（不是 reward shaping）
+- KL 用 k3 估计（详见 2.2 节）</p>
+<h2 class="section" id="grpo-step"><span class="secnum">§</span>GRPO 数据流（一个 step）</h2>
+<pre class="mermaid">flowchart LR
+    X[&quot;prompt x&quot;] --&gt;|sample G 次| G[&quot;G 个 response&lt;br/&gt;y_1, y_2, ..., y_G&quot;]
+    G --&gt;|reward fn / RM| R[&quot;r_1, ..., r_G&quot;]
+    R --&gt;|减均值除标准差| A[&quot;group advantage A_i&quot;]
+    G --&gt; Pi[&quot;π_θ log-prob&quot;]
+    G --&gt; PiRef[&quot;π_ref log-prob (k3)&quot;]
+    Pi --&gt; Clip[&quot;PPO clip surrogate&quot;]
+    A --&gt; Clip
+    PiRef --&gt; KL[&quot;KL penalty&quot;]
+    Pi --&gt; KL
+    Clip --&gt; Loss[&quot;GRPO loss&quot;]
+    KL --&gt; Loss
+    Loss --&gt;|backprop| Pi
+    classDef m fill:#f3f1e8,stroke:#8b1538,stroke-width:1px,color:#2a2723
+    class X,G,R,A,Pi,PiRef,Clip,KL,Loss m
+</pre>
+<h2 class="section" id="ppo"><span class="secnum">§</span>与 PPO 的对照表</h2>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>PPO</th>
+<th>GRPO</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>模型数</td>
+<td>4（actor + ref + reward + critic）</td>
+<td>3（actor + ref + reward）</td>
+</tr>
+<tr>
+<td>advantage 来源</td>
+<td>GAE，需 value</td>
+<td>group baseline，无需 value</td>
+</tr>
+<tr>
+<td>KL 位置</td>
+<td>reward shaping 里</td>
+<td>loss 里</td>
+</tr>
+<tr>
+<td>KL 估计</td>
+<td>k1 (TRL)</td>
+<td>k3</td>
+</tr>
+<tr>
+<td>Rollout 每 prompt 多少 response</td>
+<td>1</td>
+<td>G（典型 8-64）</td>
+</tr>
+<tr>
+<td>Per-token reward</td>
+<td>KL penalty + final score</td>
+<td>KL 在 loss 里，advantage 是 sequence-level 复制到 token</td>
+</tr>
+</tbody>
+</table>
+<h2 class="section" id="reasoning"><span class="secnum">§</span>为什么对 reasoning 任务特别有效</h2>
+<p>GRPO 在 DeepSeek-Math 和 DeepSeek-R1 上证明对数学/代码这类<strong>reward 二值化（对/错）</strong>的任务尤其有效。原因：</p>
+<ol>
+<li><strong>二值 reward 没法学 value</strong>：value 模型对 0/1 reward 的回归极不稳定（数据分布过于 bimodal）；group baseline 完全绕开。</li>
+<li><strong>同 prompt 的 G 个 response 形成天然对比</strong>：如果 5 个对、3 个错，policy 自然朝"对"的样本走。</li>
+<li><strong>省的算力可以加 G</strong>：critic 省下的显存让 G 从 1 涨到 16-64，<strong>探索效率大幅提升</strong>。</li>
+</ol>
+<h2 class="section" id="grpo-loss"><span class="secnum">§</span>一段最小 GRPO loss</h2>
+<div class="codehl"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span><span class="o">,</span><span class="w"> </span><span class="nn">torch.nn.functional</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">F</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">grpo_loss</span><span class="p">(</span>
+    <span class="n">logp_new</span><span class="p">,</span>      <span class="c1"># [B, G, T]  当前 policy log_p</span>
+    <span class="n">logp_old</span><span class="p">,</span>      <span class="c1"># [B, G, T]  采样时 policy log_p</span>
+    <span class="n">logp_ref</span><span class="p">,</span>      <span class="c1"># [B, G, T]  reference log_p</span>
+    <span class="n">rewards</span><span class="p">,</span>       <span class="c1"># [B, G]     每个 response 的 reward</span>
+    <span class="n">mask</span><span class="p">,</span>          <span class="c1"># [B, G, T]  response 部分为 1</span>
+    <span class="n">beta</span><span class="o">=</span><span class="mf">0.04</span><span class="p">,</span> <span class="n">eps</span><span class="o">=</span><span class="mf">0.2</span><span class="p">,</span>
+<span class="p">):</span>
+    <span class="c1"># group-relative advantage</span>
+    <span class="n">adv</span> <span class="o">=</span> <span class="p">(</span><span class="n">rewards</span> <span class="o">-</span> <span class="n">rewards</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdim</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span> <span class="o">/</span> <span class="p">(</span><span class="n">rewards</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdim</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">+</span> <span class="mf">1e-8</span><span class="p">)</span>
+    <span class="c1"># broadcast 到 token-level</span>
+    <span class="n">adv</span> <span class="o">=</span> <span class="n">adv</span><span class="o">.</span><span class="n">unsqueeze</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">expand_as</span><span class="p">(</span><span class="n">logp_new</span><span class="p">)</span>
+
+    <span class="c1"># PPO clip</span>
+    <span class="n">ratio</span> <span class="o">=</span> <span class="p">(</span><span class="n">logp_new</span> <span class="o">-</span> <span class="n">logp_old</span><span class="p">)</span><span class="o">.</span><span class="n">exp</span><span class="p">()</span>
+    <span class="n">pg1</span> <span class="o">=</span> <span class="n">ratio</span> <span class="o">*</span> <span class="n">adv</span>
+    <span class="n">pg2</span> <span class="o">=</span> <span class="n">ratio</span><span class="o">.</span><span class="n">clamp</span><span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="n">eps</span><span class="p">,</span> <span class="mi">1</span> <span class="o">+</span> <span class="n">eps</span><span class="p">)</span> <span class="o">*</span> <span class="n">adv</span>
+    <span class="n">pg_loss</span> <span class="o">=</span> <span class="o">-</span><span class="n">torch</span><span class="o">.</span><span class="n">min</span><span class="p">(</span><span class="n">pg1</span><span class="p">,</span> <span class="n">pg2</span><span class="p">)</span>
+
+    <span class="c1"># KL k3</span>
+    <span class="n">log_ratio</span> <span class="o">=</span> <span class="n">logp_ref</span> <span class="o">-</span> <span class="n">logp_new</span>
+    <span class="n">kl</span> <span class="o">=</span> <span class="n">log_ratio</span><span class="o">.</span><span class="n">exp</span><span class="p">()</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">log_ratio</span>                <span class="c1"># k3</span>
+
+    <span class="n">loss</span> <span class="o">=</span> <span class="p">(</span><span class="n">pg_loss</span> <span class="o">+</span> <span class="n">beta</span> <span class="o">*</span> <span class="n">kl</span><span class="p">)</span> <span class="o">*</span> <span class="n">mask</span>
+    <span class="k">return</span> <span class="n">loss</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">/</span> <span class="n">mask</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span>
+</code></pre></div>
+
+<p>形式上比 PPO 短 30%——没有 value forward、没有 GAE 反向递推。</p>
+<h2 class="section" id="trl-grpotrainer"><span class="secnum">§</span>TRL 的 GRPOTrainer</h2>
+<p>TRL 0.12+ 引入 <code>GRPOTrainer</code>：</p>
+<div class="codehl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">trl</span><span class="w"> </span><span class="kn">import</span> <span class="n">GRPOTrainer</span><span class="p">,</span> <span class="n">GRPOConfig</span>
+
+<span class="n">config</span> <span class="o">=</span> <span class="n">GRPOConfig</span><span class="p">(</span>
+    <span class="n">output_dir</span><span class="o">=</span><span class="s2">&quot;./grpo-qwen-1.5b&quot;</span><span class="p">,</span>
+    <span class="n">learning_rate</span><span class="o">=</span><span class="mf">5e-7</span><span class="p">,</span>
+    <span class="n">num_generations</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>                  <span class="c1"># G</span>
+    <span class="n">max_prompt_length</span><span class="o">=</span><span class="mi">512</span><span class="p">,</span>
+    <span class="n">max_completion_length</span><span class="o">=</span><span class="mi">1024</span><span class="p">,</span>
+    <span class="n">per_device_train_batch_size</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
+    <span class="n">gradient_accumulation_steps</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+    <span class="n">beta</span><span class="o">=</span><span class="mf">0.04</span><span class="p">,</span>
+    <span class="n">use_vllm</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">vllm_gpu_memory_utilization</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">reward_fn</span><span class="p">(</span><span class="n">prompts</span><span class="p">,</span> <span class="n">completions</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">):</span>
+    <span class="c1"># 自定义 reward —— 可以是 RM 打分、可以是规则、可以是代码运行</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">score</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">c</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span><span class="p">,</span> <span class="n">c</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">prompts</span><span class="p">,</span> <span class="n">completions</span><span class="p">)]</span>
+
+<span class="n">trainer</span> <span class="o">=</span> <span class="n">GRPOTrainer</span><span class="p">(</span>
+    <span class="n">model</span><span class="o">=</span><span class="s2">&quot;./sft-qwen-1.5b&quot;</span><span class="p">,</span>
+    <span class="n">args</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
+    <span class="n">reward_funcs</span><span class="o">=</span><span class="p">[</span><span class="n">reward_fn</span><span class="p">],</span>          <span class="c1"># 可以传多个 reward function</span>
+    <span class="n">train_dataset</span><span class="o">=</span><span class="n">ds</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">trainer</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+</code></pre></div>
+
+<p>关键点：
+- <code>reward_funcs</code> 是<strong>函数列表</strong>，最终 reward 是各函数 sum/avg。可以一个是 RM，一个是规则。
+- <code>num_generations</code> 即 G，常用 8-16。
+- <code>use_vllm=True</code> 几乎必开（G 倍 generation 量大，不用 vLLM 不可承受）。</p>
+<h2 class="section" id="openrlhf-grpo"><span class="secnum">§</span>OpenRLHF 的 GRPO</h2>
+<p>OpenRLHF 在 <code>openrlhf/cli/train_grpo_ray.py</code> 提供命令行入口。与 PPO 共享 90% 代码，主要差异在 <code>_compute_advantages</code>：</p>
+<div class="codehl"><pre><span></span><code><span class="c1"># openrlhf/trainer/ppo_utils/experience_maker.py 中 if self.advantage_estimator == &quot;group_norm&quot;:</span>
+<span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">advantage_estimator</span> <span class="o">==</span> <span class="s2">&quot;group_norm&quot;</span><span class="p">:</span>
+    <span class="c1"># rewards: [B*G]</span>
+    <span class="n">rewards</span> <span class="o">=</span> <span class="n">rewards</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="n">B</span><span class="p">,</span> <span class="n">G</span><span class="p">)</span>
+    <span class="n">mean</span> <span class="o">=</span> <span class="n">rewards</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdim</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="n">std</span>  <span class="o">=</span> <span class="n">rewards</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">keepdim</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span> <span class="o">+</span> <span class="mf">1e-8</span>
+    <span class="n">advantages</span> <span class="o">=</span> <span class="p">(</span><span class="n">rewards</span> <span class="o">-</span> <span class="n">mean</span><span class="p">)</span> <span class="o">/</span> <span class="n">std</span>                <span class="c1"># [B, G]</span>
+    <span class="n">advantages</span> <span class="o">=</span> <span class="n">advantages</span><span class="o">.</span><span class="n">view</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">unsqueeze</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>     <span class="c1"># 复制到 token-level</span>
+</code></pre></div>
+
+<h2 class="section" id="process-reward-grpo"><span class="secnum">§</span>Process Reward + GRPO：未来的方向</h2>
+<p>DeepSeek-R1 论文进一步引入 <strong>process reward model（PRM）</strong>——不只给最终答案打分，给中间步骤打分。GRPO 在此场景：</p>
+<ul>
+<li>每个 step 是一个 sub-trajectory</li>
+<li>PRM 给每个 step 打分</li>
+<li>GRPO 在 step-level 而非 sequence-level 算 advantage</li>
+</ul>
+<p>代码层面 PRM + GRPO 还在快速演进，2025 年主流框架（OpenRLHF, veRL, TRL）都在加。</p>
+<h2 class="section" id="_1"><span class="secnum">§</span>超参经验值</h2>
+<table>
+<thead>
+<tr>
+<th>超参</th>
+<th>典型值</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>num_generations</code> G</td>
+<td>8 – 64</td>
+<td>G 越大 baseline 越准；显存/吞吐受限</td>
+</tr>
+<tr>
+<td><code>beta</code> (KL)</td>
+<td>0.001 – 0.05</td>
+<td>DeepSeek 用 0.001-0.04</td>
+</tr>
+<tr>
+<td><code>learning_rate</code></td>
+<td>1e-6 – 5e-7</td>
+<td>比 PPO 略大可以</td>
+</tr>
+<tr>
+<td><code>clip_eps</code></td>
+<td>0.2</td>
+<td>与 PPO 同</td>
+</tr>
+<tr>
+<td><code>temperature</code> (rollout)</td>
+<td>1.0</td>
+<td>需要多样性</td>
+</tr>
+<tr>
+<td><code>top_p</code> (rollout)</td>
+<td>0.9 – 1.0</td>
+<td>别太严格</td>
+</tr>
+</tbody>
+</table>
+<h2 class="section" id="_2"><span class="secnum">§</span>失败模式</h2>
+<ol>
+<li><strong>G 太小</strong>：G=4 时 baseline 方差大，advantage 噪声大。<strong>至少 G=8</strong>。</li>
+<li><strong>Reward 全部相同</strong>：std 接近 0，advantage 是 NaN。处理：把那组 prompt 丢掉，或加 std epsilon。</li>
+<li><strong>Length hacking</strong>：reward 长度归一化 wrong 时，模型会输出超长。监控 length / reward 关系。</li>
+<li><strong>KL 飙升</strong>：β 太小 → policy 漂走 → reward hacking。监控 KL，必要时调大 β。</li>
+</ol>
+<h2 class="section" id="grpo-vs-rloo"><span class="secnum">§</span>一个常被问的问题：GRPO vs RLOO</h2>
+<p><strong>RLOO</strong>（REINFORCE Leave-One-Out, Ahmadian et al., 2024）思想几乎一样——同 prompt 多 sample 做 baseline。差异：</p>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>GRPO</th>
+<th>RLOO</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Advantage</td>
+<td>mean &amp; std normalize</td>
+<td>leave-one-out mean</td>
+</tr>
+<tr>
+<td>Importance ratio</td>
+<td>PPO clip</td>
+<td>REINFORCE</td>
+</tr>
+<tr>
+<td>KL</td>
+<td>k3，loss 里</td>
+<td>通常 reward shaping</td>
+</tr>
+</tbody>
+</table>
+<p>实际效果两者非常接近，GRPO 因为 DeepSeek 用得多而知名。TRL 同时支持 <code>GRPOTrainer</code> 和 <code>RLOOTrainer</code>。</p>
+<h2 class="section" id="0-1-grpo"><span class="secnum">§</span>从 0 到 1 跑通 GRPO（数学题）</h2>
+<p>GRPO 的杀手锏在数学/代码这类<strong>可验证 reward</strong> 任务。下面以 GSM8K 为例：</p>
+<p><strong>Step 1 · 准备 prompt 与规则 reward</strong></p>
+<div class="codehl"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">extract_answer</span><span class="p">(</span><span class="n">text</span><span class="p">):</span>
+    <span class="n">m</span> <span class="o">=</span> <span class="n">re</span><span class="o">.</span><span class="n">search</span><span class="p">(</span><span class="sa">r</span><span class="s2">&quot;####\s*(-?\d+(?:\.\d+)?)&quot;</span><span class="p">,</span> <span class="n">text</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">m</span><span class="o">.</span><span class="n">group</span><span class="p">(</span><span class="mi">1</span><span class="p">)</span> <span class="k">if</span> <span class="n">m</span> <span class="k">else</span> <span class="kc">None</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">math_reward</span><span class="p">(</span><span class="n">prompts</span><span class="p">,</span> <span class="n">completions</span><span class="p">,</span> <span class="n">answer</span><span class="p">,</span> <span class="o">**</span><span class="n">kw</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;answer 是数据集里的 ground truth 字段。&quot;&quot;&quot;</span>
+    <span class="n">rewards</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">c</span><span class="p">,</span> <span class="n">gt</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">completions</span><span class="p">,</span> <span class="n">answer</span><span class="p">):</span>
+        <span class="n">pred</span> <span class="o">=</span> <span class="n">extract_answer</span><span class="p">(</span><span class="n">c</span><span class="p">)</span>
+        <span class="n">rewards</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="mf">1.0</span> <span class="k">if</span> <span class="n">pred</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">pred</span> <span class="o">==</span> <span class="n">gt</span> <span class="k">else</span> <span class="mf">0.0</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">rewards</span>
+</code></pre></div>
+
+<p><strong>Step 2 · 配置与启动</strong></p>
+<div class="codehl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">trl</span><span class="w"> </span><span class="kn">import</span> <span class="n">GRPOTrainer</span><span class="p">,</span> <span class="n">GRPOConfig</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_dataset</span>
+
+<span class="n">ds</span> <span class="o">=</span> <span class="n">load_dataset</span><span class="p">(</span><span class="s2">&quot;openai/gsm8k&quot;</span><span class="p">,</span> <span class="s2">&quot;main&quot;</span><span class="p">,</span> <span class="n">split</span><span class="o">=</span><span class="s2">&quot;train&quot;</span><span class="p">)</span>
+<span class="n">ds</span> <span class="o">=</span> <span class="n">ds</span><span class="o">.</span><span class="n">map</span><span class="p">(</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="p">{</span><span class="s2">&quot;prompt&quot;</span><span class="p">:</span> <span class="n">x</span><span class="p">[</span><span class="s2">&quot;question&quot;</span><span class="p">],</span> <span class="s2">&quot;answer&quot;</span><span class="p">:</span> <span class="n">extract_answer</span><span class="p">(</span><span class="n">x</span><span class="p">[</span><span class="s2">&quot;answer&quot;</span><span class="p">])})</span>
+
+<span class="n">config</span> <span class="o">=</span> <span class="n">GRPOConfig</span><span class="p">(</span>
+    <span class="n">output_dir</span><span class="o">=</span><span class="s2">&quot;./grpo-gsm8k&quot;</span><span class="p">,</span>
+    <span class="n">learning_rate</span><span class="o">=</span><span class="mf">5e-7</span><span class="p">,</span>
+    <span class="n">num_generations</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>                  <span class="c1"># G</span>
+    <span class="n">max_prompt_length</span><span class="o">=</span><span class="mi">512</span><span class="p">,</span>
+    <span class="n">max_completion_length</span><span class="o">=</span><span class="mi">1024</span><span class="p">,</span>
+    <span class="n">per_device_train_batch_size</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
+    <span class="n">gradient_accumulation_steps</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+    <span class="n">beta</span><span class="o">=</span><span class="mf">0.04</span><span class="p">,</span>
+    <span class="n">use_vllm</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">vllm_gpu_memory_utilization</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span>
+    <span class="n">logging_steps</span><span class="o">=</span><span class="mi">10</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">trainer</span> <span class="o">=</span> <span class="n">GRPOTrainer</span><span class="p">(</span>
+    <span class="n">model</span><span class="o">=</span><span class="s2">&quot;Qwen/Qwen2.5-1.5B-Instruct&quot;</span><span class="p">,</span>
+    <span class="n">args</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
+    <span class="n">reward_funcs</span><span class="o">=</span><span class="p">[</span><span class="n">math_reward</span><span class="p">],</span>
+    <span class="n">train_dataset</span><span class="o">=</span><span class="n">ds</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">trainer</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+</code></pre></div>
+
+<p><strong>Step 3 · 训练日志解读</strong></p>
+<div class="codehl"><pre><span></span><code>[step  20] reward mean 0.18  std 0.39  pass_rate 18%
+[step 100] reward mean 0.31  std 0.46  pass_rate 31%
+[step 300] reward mean 0.52  std 0.50  pass_rate 52%
+[step 600] reward mean 0.71  std 0.45  pass_rate 71%
+</code></pre></div>
+
+<p>GRPO 的核心信号是 <strong>pass_rate (= reward mean for binary task)</strong>。GSM8K 上从 ~15% 涨到 ~70% 通常需要 500-1000 step。</p>
+<p><strong>Step 4 · 检验 reasoning 长度变化</strong></p>
+<pre class="diagram"># 训练前
+&quot;用乘法分配律解：(5+3)×7 = ?&quot;
+# → &quot;结果是 56。&quot;
+
+# 训练后（同一 prompt）
+&quot;用乘法分配律解：(5+3)×7 = ?&quot;
+# → &quot;我可以按以下步骤计算：
+#    1. 应用分配律：(5+3)×7 = 5×7 + 3×7
+#    2. 计算两部分：5×7=35, 3×7=21
+#    3. 求和：35 + 21 = 56
+#    #### 56&quot;
+</pre>
+
+<p>这就是 GRPO 让模型涌现 chain-of-thought 的典型表现——同一道题，response 长度从 10 token 涨到 80+ token，且推理结构化。</p>
+<h2 class="section" id="grpo_1"><span class="secnum">§</span>GRPO 问题速查</h2>
+<table>
+<thead>
+<tr>
+<th>症状</th>
+<th>可能根因</th>
+<th>处置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>advantage 全是 NaN</td>
+<td>同组内 reward 全相同 → std=0</td>
+<td>std + 1e-8；丢掉该组样本</td>
+</tr>
+<tr>
+<td>pass_rate 卡在初始值</td>
+<td>G 太小（baseline 噪声大）</td>
+<td>G 从 4 → 8 → 16</td>
+</tr>
+<tr>
+<td>KL 暴涨</td>
+<td>β 过小，policy 漂走</td>
+<td>β 从 0.001 提到 0.04</td>
+</tr>
+<tr>
+<td>response 长度爆炸</td>
+<td>没截断 + reward 偏好长</td>
+<td>加 <code>max_completion_length</code> + EOS 奖励</td>
+</tr>
+<tr>
+<td>vLLM rollout OOM</td>
+<td>n=G 时 KV cache 占满</td>
+<td>降 <code>gpu_memory_utilization</code>；split prompt 池</td>
+</tr>
+<tr>
+<td>训练 reward 高但 holdout 差</td>
+<td>过拟合规则；reward 设计漏掉 partial credit</td>
+<td>用 process RM 替代或混合规则</td>
+</tr>
+</tbody>
+</table>
+<h2 class="section" id="_3"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>论文：Shao et al., <em>DeepSeekMath: Pushing the Limits of Mathematical Reasoning in Open Language Models</em>, 2024（GRPO 原文）</li>
+<li>论文：DeepSeek-AI, <em>DeepSeek-R1: Incentivizing Reasoning Capability in LLMs via Reinforcement Learning</em>, 2025</li>
+<li>论文：Ahmadian et al., <em>Back to Basics: Revisiting REINFORCE Style Optimization for Learning from Human Feedback in LLMs</em> (RLOO), 2024</li>
+<li>代码：<a href="https://github.com/huggingface/trl/blob/main/trl/trainer/grpo_trainer.py"><code>trl/trainer/grpo_trainer.py</code></a></li>
+<li>代码：<code>openrlhf/cli/train_grpo_ray.py</code></li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html"><div class="direction">← 上一节</div><div class="title">6.2 代码剖析：TRL DPOTrainer</div></a>
+<a class="next" href="../../docs/07-advanced-methods/02-kto.html"><div class="direction">下一节 →</div><div class="title">7.2 KTO：只要单边反馈</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

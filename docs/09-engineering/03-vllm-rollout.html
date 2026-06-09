@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9.3 vLLM 加速 Rollout：generation 与训练解耦 · 第 9 章 工程化 · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li class="current"><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">框架与工程</a>
+  <span class="sep">›</span>
+  第 9 章 工程化
+  <span class="sep">›</span>
+  vLLM 加速 Rollout：generation 与训练解耦
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 9.3</div>
+  <h1>9.3 vLLM 加速 Rollout：generation 与训练解耦</h1>
+  <div class="meta"><span>第 9 章 工程化 · 框架与工程</span></div>
+</div>
+
+<p>PPO / GRPO 的瓶颈不在反向传播，而在 <strong>generation</strong>——每 step 都要让 policy 生成一批 response，这是计算密集 + 显存密集 + IO 密集的三重负担。<strong>vLLM</strong> 是当前最好的解决方案。</p>
+<h2 class="section" id="huggingface-modelgenerate"><span class="secnum">§</span>为什么 HuggingFace <code>model.generate</code> 慢</h2>
+<p>HF generate 是 <strong>autoregressive + naive batching</strong>：
+- 每个 step 跑一次 full forward，复用 KV cache
+- 但 batch 内 sequence 长度不齐时，<strong>padding 严重</strong>
+- KV cache 内存碎片
+- 不能在线 add request（必须等整个 batch 跑完）</p>
+<p>7B 模型，batch=8，max_new_tokens=512，HF generate 通常 30-60 秒/batch。</p>
+<h2 class="section" id="vllm"><span class="secnum">§</span>vLLM 做了什么</h2>
+<ol>
+<li><strong>PagedAttention</strong>：把 KV cache 分成固定大小的 page，避免内存碎片</li>
+<li><strong>Continuous batching</strong>：sequence 早结束的可以提前换出，新 request 立刻进入</li>
+<li><strong>Optimized CUDA kernels</strong>：fused attention, weight quantization</li>
+<li><strong>Tensor parallelism</strong>：多卡推理</li>
+</ol>
+<p>同样 setup 下 vLLM 一般 5-10 秒/batch——<strong>5-10x 提速</strong>。</p>
+<h2 class="section" id="rlhf-vllm"><span class="secnum">§</span>RLHF 中 vLLM 的角色</h2>
+<pre class="diagram">┌──────────────────────────────┐
+│   Actor (训练侧)               │
+│   ZeRO-3, gradient update     │
+└───────────┬──────────────────┘
+            │ 权重同步 (NCCL broadcast)
+            ▼
+┌──────────────────────────────┐
+│   vLLM Engine (rollout 侧)    │
+│   PagedAttention, TP         │
+└──────────────────────────────┘
+            ▲
+            │ prompts in
+            │ responses out
+        (batched, fast)
+</pre>
+
+<p>关键挑战：<strong>actor 权重每 step 都在变</strong>，vLLM 必须能高速同步。</p>
+<h2 class="section" id="vllm_1"><span class="secnum">§</span>三种 vLLM 集成模式</h2>
+<h3 id="avllm-step-reload">模式 A：vLLM 独立进程，每 step 写盘 reload（最简单，最慢）</h3>
+<div class="codehl"><pre><span></span><code><span class="c1"># 训练</span>
+<span class="n">trainer</span><span class="o">.</span><span class="n">save_model</span><span class="p">(</span><span class="n">tmp_dir</span><span class="p">)</span>
+
+<span class="c1"># Rollout</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
+<span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">([</span><span class="s2">&quot;python&quot;</span><span class="p">,</span> <span class="s2">&quot;vllm_serve.py&quot;</span><span class="p">,</span> <span class="n">tmp_dir</span><span class="p">])</span>
+</code></pre></div>
+
+<p>不实用——70B 写盘 reload 要几分钟。<strong>仅适合 &lt; 1B 实验</strong>。</p>
+<h3 id="bvllm-weight-in-memory-swaptrl-010">模式 B：vLLM 同进程，weight in-memory swap（TRL 0.10+ 用）</h3>
+<p>TRL 在 <code>PPOConfig(use_vllm=True)</code> 下：</p>
+<div class="codehl"><pre><span></span><code><span class="c1"># trl/trainer/utils.py</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">_UnpaddedSamplingResult</span><span class="p">:</span>
+    <span class="o">...</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">generate_with_vllm</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">vllm_llm</span><span class="p">,</span> <span class="n">prompts</span><span class="p">,</span> <span class="o">...</span><span class="p">):</span>
+    <span class="c1"># 把 model 的 state_dict 临时 load 到 vllm_llm</span>
+    <span class="n">vllm_llm</span><span class="o">.</span><span class="n">llm_engine</span><span class="o">.</span><span class="n">model_executor</span><span class="o">.</span><span class="n">driver_worker</span><span class="o">.</span><span class="n">model_runner</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">load_weights</span><span class="p">(</span>
+        <span class="p">((</span><span class="n">name</span><span class="p">,</span> <span class="n">param</span><span class="p">)</span> <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">param</span> <span class="ow">in</span> <span class="n">model</span><span class="o">.</span><span class="n">state_dict</span><span class="p">()</span><span class="o">.</span><span class="n">items</span><span class="p">())</span>
+    <span class="p">)</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">vllm_llm</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="n">prompts</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">out</span>
+</code></pre></div>
+
+<p>工作但耦合度高，扩展性差。</p>
+<h3 id="cray-vllm-actornccl-broadcastopenrlhf-verl">模式 C：Ray + vLLM 独立 actor，NCCL broadcast（OpenRLHF / veRL 用）</h3>
+<p>最 production-ready 的方式。</p>
+<div class="codehl"><pre><span></span><code><span class="c1"># 启动时：vLLM 作为 Ray actor</span>
+<span class="nd">@ray</span><span class="o">.</span><span class="n">remote</span><span class="p">(</span><span class="n">num_gpus</span><span class="o">=</span><span class="n">N</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">vLLMActor</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model_path</span><span class="p">,</span> <span class="n">tp_size</span><span class="p">):</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">vllm</span><span class="w"> </span><span class="kn">import</span> <span class="n">LLM</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">llm</span> <span class="o">=</span> <span class="n">LLM</span><span class="p">(</span><span class="n">model</span><span class="o">=</span><span class="n">model_path</span><span class="p">,</span> <span class="n">tensor_parallel_size</span><span class="o">=</span><span class="n">tp_size</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">init_process_group</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">master_addr</span><span class="p">,</span> <span class="n">master_port</span><span class="p">,</span> <span class="n">rank</span><span class="p">,</span> <span class="n">world_size</span><span class="p">):</span>
+        <span class="c1"># 加入 actor 训练的 NCCL group</span>
+        <span class="n">torch</span><span class="o">.</span><span class="n">distributed</span><span class="o">.</span><span class="n">init_process_group</span><span class="p">(</span><span class="o">...</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">update_weight</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">shape</span><span class="p">):</span>
+        <span class="c1"># NCCL recv 新权重</span>
+        <span class="n">param</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">empty</span><span class="p">(</span><span class="n">shape</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">dtype</span><span class="p">,</span> <span class="n">device</span><span class="o">=</span><span class="s2">&quot;cuda&quot;</span><span class="p">)</span>
+        <span class="n">torch</span><span class="o">.</span><span class="n">distributed</span><span class="o">.</span><span class="n">broadcast</span><span class="p">(</span><span class="n">param</span><span class="p">,</span> <span class="n">src</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">group</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">group</span><span class="p">)</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">llm</span><span class="o">.</span><span class="n">llm_engine</span><span class="o">.</span><span class="n">model_executor</span><span class="o">.</span><span class="n">driver_worker</span><span class="o">.</span><span class="n">model_runner</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">load_weights</span><span class="p">(</span>
+            <span class="p">[(</span><span class="n">name</span><span class="p">,</span> <span class="n">param</span><span class="p">)]</span>
+        <span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">generate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prompts</span><span class="p">,</span> <span class="n">sampling_params</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">llm</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="n">prompts</span><span class="p">,</span> <span class="n">sampling_params</span><span class="p">)</span>
+
+<span class="c1"># 训练侧：每 step 后广播</span>
+<span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">param</span> <span class="ow">in</span> <span class="n">actor_model</span><span class="o">.</span><span class="n">named_parameters</span><span class="p">():</span>
+    <span class="n">torch</span><span class="o">.</span><span class="n">distributed</span><span class="o">.</span><span class="n">broadcast</span><span class="p">(</span><span class="n">param</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="n">src</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">group</span><span class="o">=</span><span class="n">vllm_group</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">vllm_actor</span> <span class="ow">in</span> <span class="n">vllm_actors</span><span class="p">:</span>
+        <span class="n">vllm_actor</span><span class="o">.</span><span class="n">update_weight</span><span class="o">.</span><span class="n">remote</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="n">param</span><span class="o">.</span><span class="n">dtype</span><span class="p">,</span> <span class="n">param</span><span class="o">.</span><span class="n">shape</span><span class="p">)</span>
+</code></pre></div>
+
+<p>OpenRLHF 在 <code>openrlhf/trainer/ray/launcher.py</code> 与 <code>openrlhf/trainer/ray/vllm_engine.py</code> 实现这个模式。</p>
+<div class="callout tip"><span class="label">工业实践</span><p>70B 权重在 8 卡 H100 内通过 NVLink NCCL 广播约 1-2 秒。换成写盘 reload 60-120 秒。这一项优化能让 70B GRPO 训练加速 30%+。</p>
+</div>
+<h2 class="section" id="sampling_params"><span class="secnum">§</span>一个常见坑：sampling_params 不对</h2>
+<p>vLLM 用 <code>SamplingParams</code>，与 HF generate 参数语义略不同：</p>
+<pre class="diagram">from vllm import SamplingParams
+params = SamplingParams(
+    temperature=1.0,
+    top_p=1.0,
+    top_k=-1,                  # ← HF 是 0，vLLM 是 -1 表示不限
+    max_tokens=512,             # ← HF 是 max_new_tokens
+    n=1,                        # ← 每个 prompt 采几个
+    stop_token_ids=[eos_id],
+    seed=None,                  # ← 固定 seed 会让 batch 内同 prompt 输出一致
+)
+</pre>
+
+<p>RLHF 注意：
+- <code>temperature</code> 必须 &gt; 0（rollout 要随机性）
+- <code>top_p=1.0</code> <code>top_k=-1</code>：<strong>别 truncate</strong>，会破坏 importance ratio
+- GRPO 时设 <code>n=G</code>（让 vLLM 一次生成 G 个回答）</p>
+<h2 class="section" id="ng"><span class="secnum">§</span>n=G 的好处</h2>
+<p>GRPO 需要同 prompt 多 sample。vLLM <code>n=G</code> 会 <strong>共享 prefix KV cache</strong>——prompt 部分只计算一次，G 个 response 共享。比 G 个独立 generate 快 G-1 倍。</p>
+<div class="codehl"><pre><span></span><code><span class="n">params</span> <span class="o">=</span> <span class="n">SamplingParams</span><span class="p">(</span><span class="n">n</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">temperature</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">max_tokens</span><span class="o">=</span><span class="mi">512</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
+<span class="n">outputs</span> <span class="o">=</span> <span class="n">llm</span><span class="o">.</span><span class="n">generate</span><span class="p">([</span><span class="n">prompt_x</span><span class="p">],</span> <span class="n">params</span><span class="p">)</span>
+<span class="c1"># outputs[0].outputs 是 list[CompletionOutput]，长度 8</span>
+</code></pre></div>
+
+<p>OpenRLHF / veRL 的 GRPO 默认用这个。</p>
+<h2 class="section" id="gpu_memory_utilization"><span class="secnum">§</span>内存配置：gpu_memory_utilization</h2>
+<div class="codehl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">vllm</span><span class="w"> </span><span class="kn">import</span> <span class="n">LLM</span>
+<span class="n">llm</span> <span class="o">=</span> <span class="n">LLM</span><span class="p">(</span>
+    <span class="n">model</span><span class="o">=</span><span class="s2">&quot;./sft-qwen-7b&quot;</span><span class="p">,</span>
+    <span class="n">tensor_parallel_size</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+    <span class="n">gpu_memory_utilization</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span>   <span class="c1"># 用一半 GPU 内存</span>
+    <span class="n">dtype</span><span class="o">=</span><span class="s2">&quot;bfloat16&quot;</span><span class="p">,</span>
+    <span class="n">enforce_eager</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>           <span class="c1"># CUDA Graph 加速</span>
+    <span class="n">enable_prefix_caching</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>    <span class="c1"># 多个相同 prompt 复用 KV cache</span>
+<span class="p">)</span>
+</code></pre></div>
+
+<ul>
+<li><code>gpu_memory_utilization</code>：vLLM 占用比例。RLHF 中 actor 训练也在同卡时，留余地（0.3-0.5）</li>
+<li><code>enable_prefix_caching</code>：reasoning 任务（同 system prompt 多个 user query）非常有效</li>
+</ul>
+<h2 class="section" id="vllm-sglang"><span class="secnum">§</span>vLLM 与 SGLang 选型</h2>
+<p><a href="https://github.com/sgl-project/sglang">SGLang</a> 是 vLLM 的强力竞争者：</p>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>vLLM</th>
+<th>SGLang</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>单 prompt 单 response</td>
+<td>略优</td>
+<td>略优</td>
+</tr>
+<tr>
+<td>多回答共享 prefix</td>
+<td>较好</td>
+<td><strong>更好（RadixAttention）</strong></td>
+</tr>
+<tr>
+<td>结构化生成 (JSON, regex)</td>
+<td>普通</td>
+<td><strong>优秀</strong></td>
+</tr>
+<tr>
+<td>上手</td>
+<td>简单</td>
+<td>简单</td>
+</tr>
+<tr>
+<td>生态</td>
+<td>最广</td>
+<td>快速增长</td>
+</tr>
+<tr>
+<td>RLHF 集成</td>
+<td>TRL, OpenRLHF, veRL</td>
+<td>veRL</td>
+</tr>
+</tbody>
+</table>
+<p><strong>reasoning RLHF</strong>（长 CoT + 多回答）场景，SGLang 通常快 10-20%。</p>
+<h2 class="section" id="_1"><span class="secnum">§</span>实测吞吐对比</h2>
+<p>7B model on 1× H100, max_new_tokens=512, batch=64：</p>
+<table>
+<thead>
+<tr>
+<th>Backend</th>
+<th>吞吐 (tok/s)</th>
+<th>相对</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HF generate (greedy)</td>
+<td>~250</td>
+<td>1x</td>
+</tr>
+<tr>
+<td>HF generate (sample)</td>
+<td>~200</td>
+<td>0.8x</td>
+</tr>
+<tr>
+<td>vLLM</td>
+<td>~2500</td>
+<td>10x</td>
+</tr>
+<tr>
+<td>SGLang</td>
+<td>~2700</td>
+<td>11x</td>
+</tr>
+</tbody>
+</table>
+<p>数字来源于公开 benchmark，实际取决于 prompt 长度、采样设置。</p>
+<h2 class="section" id="vllm-rlhf-pipeline-checklist"><span class="secnum">§</span>调试 vLLM-RLHF pipeline 的 checklist</h2>
+<ol>
+<li><strong>rollout 一次手测</strong>：直接调 <code>llm.generate(["Hello"])</code>，看输出是否合理</li>
+<li><strong>weight sync 后 sanity check</strong>：sync 完拿一个 prompt 让 vllm 输出，与 HF model.forward 后 manual argmax 比对（应大致一致）</li>
+<li><strong>采样参数对齐</strong>：vLLM 和 HF 的 sampling 参数语义不同，弄混会出现"vLLM 输出短 / 不停"等问题</li>
+<li><strong>KV cache OOM</strong>：调小 <code>gpu_memory_utilization</code> 或 <code>max_model_len</code></li>
+<li><strong>Tokenizer 一致</strong>：vLLM 自带 tokenizer，必须与训练侧完全一致</li>
+</ol>
+<h2 class="section" id="openrlhf-vllm"><span class="secnum">§</span>一段 OpenRLHF + vLLM 启动配置</h2>
+<div class="codehl"><pre><span></span><code>--vllm_num_engines<span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="se">\</span>
+--vllm_tensor_parallel_size<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+--vllm_sync_backend<span class="w"> </span>nccl<span class="w"> </span><span class="se">\</span>
+--vllm_gpu_memory_utilization<span class="w"> </span><span class="m">0</span>.5<span class="w"> </span><span class="se">\</span>
+--n_samples_per_prompt<span class="w"> </span><span class="m">8</span><span class="w"> </span><span class="se">\</span>
+--prompt_max_len<span class="w"> </span><span class="m">1024</span><span class="w"> </span><span class="se">\</span>
+--generate_max_len<span class="w"> </span><span class="m">2048</span><span class="w"> </span><span class="se">\</span>
+--temperature<span class="w"> </span><span class="m">1</span>.0<span class="w"> </span><span class="se">\</span>
+--top_p<span class="w"> </span><span class="m">1</span>.0
+</code></pre></div>
+
+<p><code>vllm_num_engines × vllm_tensor_parallel_size</code> 决定 rollout 占多少卡。常见 4 卡：1 个 engine × TP=4，或 2 engines × TP=2。</p>
+<h2 class="section" id="_2"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>论文：Kwon et al., <em>Efficient Memory Management for Large Language Model Serving with PagedAttention</em>, 2023 (vLLM)</li>
+<li>论文：Zheng et al., <em>SGLang: Efficient Execution of Structured Language Model Programs</em>, 2024</li>
+<li>仓库：<a href="https://github.com/vllm-project/vllm">vllm-project/vllm</a></li>
+<li>仓库：<a href="https://github.com/sgl-project/sglang">sgl-project/sglang</a></li>
+<li>代码：<code>openrlhf/trainer/ray/vllm_engine.py</code></li>
+<li>代码：<code>verl/workers/rollout/vllm_rollout/vllm_rollout.py</code></li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/09-engineering/02-lora-peft.html"><div class="direction">← 上一节</div><div class="title">9.2 LoRA / QLoRA / PEFT</div></a>
+<a class="next" href="../../docs/09-engineering/04-memory-optim.html"><div class="direction">下一节 →</div><div class="title">9.4 显存与吞吐优化清单</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7.2 KTO：只要单边反馈 · 第 7 章 进阶方法 · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li class="current"><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">现代偏好优化</a>
+  <span class="sep">›</span>
+  第 7 章 进阶方法
+  <span class="sep">›</span>
+  KTO：只要单边反馈
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 7.2</div>
+  <h1>7.2 KTO：只要单边反馈</h1>
+  <div class="meta"><span>第 7 章 进阶方法 · 现代偏好优化</span></div>
+</div>
+
+<p><strong>KTO（Kahneman-Tversky Optimization, Ethayarajh et al., 2024）</strong> 解决了 DPO 的一个实际工程痛点：<strong>很多场景拿不到成对偏好数据，只有「这个回答好/坏」的单边标签</strong>。</p>
+<p>典型例子：
+- 用户在产品里 thumbs up / thumbs down 单个回答（没有对比对象）
+- 在安全审核里，标"违规"或"不违规"
+- 在 A/B 测试里，只有用户是否点击 / 留存</p>
+<p>KTO 允许<strong>直接用这种单边数据训对齐</strong>，不必凑成对。</p>
+<h2 class="section" id="kahneman-tversky"><span class="secnum">§</span>数学来源：Kahneman-Tversky 价值函数</h2>
+<p>KTO 借用了行为经济学里 Kahneman 与 Tversky 的 <strong>prospect theory</strong>——人类对"赢"和"亏"的敏感度不对称。形式上：</p>
+<p>$$
+v(z) = \begin{cases}
+1 - \exp(-\lambda_D \cdot z) &amp; z \geq 0 \text{ (good)} \\
+-\lambda_U \cdot (1 - \exp(\lambda_D \cdot z)) &amp; z &lt; 0 \text{ (bad)}
+\end{cases}
+$$</p>
+<p>其中 $z$ 是 implicit reward 与 reference reward 的差，$\lambda_D, \lambda_U$ 是 "desirable / undesirable" 权重（一般 $\lambda_U &gt; \lambda_D$ 因为人类损失厌恶）。</p>
+<h2 class="section" id="kto-loss"><span class="secnum">§</span>KTO loss</h2>
+<p>对每条样本 $(x, y, \text{label})$，label ∈ {desirable, undesirable}：</p>
+<p>$$
+\hat r_\theta(x, y) = \beta \log \frac{\pi_\theta(y|x)}{\pi_{\text{ref}}(y|x)} \quad \text{(implicit reward)}
+$$</p>
+<p>$$
+z_0(x) = \beta \cdot \mathrm{KL}(\pi_\theta \| \pi_{\text{ref}}) \quad \text{(reference point)}
+$$</p>
+<p>$$
+\mathcal{L}_{\text{KTO}} = \mathbb{E}_{(x,y) \sim D}\bigl[w(y) \cdot (1 - v(\hat r - z_0))\bigr]
+$$</p>
+<p>其中 $w(y) = \lambda_D$ 如果 desirable，$\lambda_U$ 如果 undesirable，$v$ 用 sigmoid 近似。</p>
+<p>简化版（实际代码用的形式，TRL <code>kto_trainer.py</code>）：</p>
+<div class="codehl"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">kto_loss</span><span class="p">(</span><span class="n">policy_chosen_logps</span><span class="p">,</span> <span class="n">policy_rejected_logps</span><span class="p">,</span>
+             <span class="n">ref_chosen_logps</span><span class="p">,</span> <span class="n">ref_rejected_logps</span><span class="p">,</span>
+             <span class="n">policy_KL_logps</span><span class="p">,</span> <span class="n">ref_KL_logps</span><span class="p">,</span>
+             <span class="n">beta</span><span class="o">=</span><span class="mf">0.1</span><span class="p">,</span> <span class="n">desirable_weight</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span> <span class="n">undesirable_weight</span><span class="o">=</span><span class="mf">1.0</span><span class="p">):</span>
+
+    <span class="n">chosen_rewards</span>   <span class="o">=</span> <span class="n">beta</span> <span class="o">*</span> <span class="p">(</span><span class="n">policy_chosen_logps</span>   <span class="o">-</span> <span class="n">ref_chosen_logps</span><span class="p">)</span>
+    <span class="n">rejected_rewards</span> <span class="o">=</span> <span class="n">beta</span> <span class="o">*</span> <span class="p">(</span><span class="n">policy_rejected_logps</span> <span class="o">-</span> <span class="n">ref_rejected_logps</span><span class="p">)</span>
+
+    <span class="c1"># KL 估计 —— 在不相关 prompt-response 上算 batch 平均 KL，作为 reference 点</span>
+    <span class="n">kl</span> <span class="o">=</span> <span class="p">(</span><span class="n">policy_KL_logps</span> <span class="o">-</span> <span class="n">ref_KL_logps</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span><span class="o">.</span><span class="n">clamp</span><span class="p">(</span><span class="nb">min</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">chosen_rewards</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">chosen_losses</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">F</span><span class="o">.</span><span class="n">sigmoid</span><span class="p">(</span><span class="n">beta</span> <span class="o">*</span> <span class="p">(</span><span class="n">chosen_rewards</span> <span class="o">-</span> <span class="n">kl</span><span class="p">))</span>
+        <span class="n">chosen_losses</span> <span class="o">=</span> <span class="n">desirable_weight</span> <span class="o">*</span> <span class="n">chosen_losses</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">chosen_losses</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="mf">0.0</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">rejected_rewards</span><span class="p">)</span> <span class="o">&gt;</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="n">rejected_losses</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">F</span><span class="o">.</span><span class="n">sigmoid</span><span class="p">(</span><span class="n">beta</span> <span class="o">*</span> <span class="p">(</span><span class="n">kl</span> <span class="o">-</span> <span class="n">rejected_rewards</span><span class="p">))</span>
+        <span class="n">rejected_losses</span> <span class="o">=</span> <span class="n">undesirable_weight</span> <span class="o">*</span> <span class="n">rejected_losses</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">rejected_losses</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">tensor</span><span class="p">(</span><span class="mf">0.0</span><span class="p">)</span>
+
+    <span class="k">return</span> <span class="n">torch</span><span class="o">.</span><span class="n">cat</span><span class="p">([</span><span class="n">chosen_losses</span><span class="p">,</span> <span class="n">rejected_losses</span><span class="p">])</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+</code></pre></div>
+
+<p>直观：
+- chosen 样本希望 <code>r &gt; kl</code>（reward 高于 reference 基线）
+- rejected 样本希望 <code>r &lt; kl</code>
+- 用 sigmoid + (1 - sigmoid) 形式让两边贡献都有界</p>
+<h2 class="section" id="_1"><span class="secnum">§</span>数据格式</h2>
+<p>KTO 数据集只需要：</p>
+<div class="codehl"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;prompt&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;completion&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;...&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;label&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w">        </span><span class="c1">// true = desirable, false = undesirable</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>完全不需要成对。一个 prompt 可以有任意数量 completion，每条独立标签。</p>
+<div class="callout tip"><span class="label">工业实践</span><p>KTO <strong>对数据 imbalance 友好</strong>——可以 chosen:rejected = 5:1 或 1:10，调 <code>desirable_weight</code> / <code>undesirable_weight</code> 即可。DPO 要求 1:1 严格成对。</p>
+</div>
+<h2 class="section" id="trl-ktotrainer"><span class="secnum">§</span>TRL KTOTrainer</h2>
+<div class="codehl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">trl</span><span class="w"> </span><span class="kn">import</span> <span class="n">KTOTrainer</span><span class="p">,</span> <span class="n">KTOConfig</span>
+
+<span class="n">config</span> <span class="o">=</span> <span class="n">KTOConfig</span><span class="p">(</span>
+    <span class="n">output_dir</span><span class="o">=</span><span class="s2">&quot;./kto-qwen&quot;</span><span class="p">,</span>
+    <span class="n">beta</span><span class="o">=</span><span class="mf">0.1</span><span class="p">,</span>
+    <span class="n">desirable_weight</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span>
+    <span class="n">undesirable_weight</span><span class="o">=</span><span class="mf">1.0</span><span class="p">,</span>
+    <span class="n">per_device_train_batch_size</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+    <span class="n">gradient_accumulation_steps</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
+    <span class="n">learning_rate</span><span class="o">=</span><span class="mf">5e-7</span><span class="p">,</span>
+    <span class="n">bf16</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">trainer</span> <span class="o">=</span> <span class="n">KTOTrainer</span><span class="p">(</span>
+    <span class="n">model</span><span class="o">=</span><span class="n">policy</span><span class="p">,</span>
+    <span class="n">ref_model</span><span class="o">=</span><span class="n">ref_policy</span><span class="p">,</span>
+    <span class="n">args</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
+    <span class="n">train_dataset</span><span class="o">=</span><span class="n">ds</span><span class="p">,</span>        <span class="c1"># dataset 含 prompt, completion, label 三列</span>
+    <span class="n">processing_class</span><span class="o">=</span><span class="n">tok</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">trainer</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+</code></pre></div>
+
+<p>源码：<a href="https://github.com/huggingface/trl/blob/v0.12.0/trl/trainer/kto_trainer.py"><code>trl/trainer/kto_trainer.py</code></a>。</p>
+<h2 class="section" id="kto-dpo"><span class="secnum">§</span>KTO 与 DPO 的对照实验</h2>
+<p>KTO 论文报告：在多个 benchmark 上，KTO 略胜 DPO，<strong>尤其在数据 imbalance 严重时</strong>。但差距通常 1-3 个百分点，不是颠覆性。</p>
+<p><strong>真正的优势在数据可获取性</strong>：
+- DPO 需要 pair-wise label，每条数据需要标注员对比 2+ 回答
+- KTO 单条独立打分，可以直接吃 thumbs up/down 日志</p>
+<p>很多团队选 KTO 不是因为更准，而是因为<strong>它能用现有产品数据训</strong>。</p>
+<h2 class="section" id="_2"><span class="secnum">§</span>几个变体</h2>
+<ul>
+<li><strong>BCO</strong>（Binary Classifier Optimization, Jung et al., 2024）：理论框架更清晰的 KTO 变体，与 KTO 几乎等效。TRL 用 <code>loss_type="bco_pair"</code>。</li>
+<li><strong>NCA</strong>（Noise Contrastive Alignment）：另一个单边数据范式。</li>
+<li><strong>APO</strong>（Anchored Preference Optimization, D'Oosterlinck et al., 2024）：在 DPO/KTO 中显式约束 chosen 不漂移。</li>
+</ul>
+<p>这些都在 TRL <code>DPOTrainer</code> 的 <code>loss_type</code> 选项里支持。</p>
+<h2 class="section" id="_3"><span class="secnum">§</span>超参经验</h2>
+<table>
+<thead>
+<tr>
+<th>超参</th>
+<th>典型值</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>beta</code></td>
+<td>0.1</td>
+<td>与 DPO 同范围</td>
+</tr>
+<tr>
+<td><code>desirable_weight</code></td>
+<td>1.0</td>
+<td>imbalance 时调</td>
+</tr>
+<tr>
+<td><code>undesirable_weight</code></td>
+<td>1.0 – 2.0</td>
+<td>rejected 更稀有时调大</td>
+</tr>
+<tr>
+<td><code>learning_rate</code></td>
+<td>5e-7</td>
+<td>与 DPO 同</td>
+</tr>
+</tbody>
+</table>
+<h2 class="section" id="_4"><span class="secnum">§</span>适用场景速查</h2>
+<table>
+<thead>
+<tr>
+<th>数据形态</th>
+<th>推荐算法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>成对偏好（人工对比）</td>
+<td>DPO</td>
+</tr>
+<tr>
+<td>单边 thumbs up/down</td>
+<td>KTO</td>
+</tr>
+<tr>
+<td>多回答 ranking</td>
+<td>DPO（拆对）或 RLHF/PPO</td>
+</tr>
+<tr>
+<td>二值正确性（数学/代码）</td>
+<td>GRPO + 规则 reward</td>
+</tr>
+<tr>
+<td>多维评分（HelpSteer）</td>
+<td>RM + PPO/GRPO</td>
+</tr>
+<tr>
+<td>偏好对 + 部分单边</td>
+<td>KTO（混训）</td>
+</tr>
+</tbody>
+</table>
+<h2 class="section" id="_5"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>论文：Ethayarajh et al., <em>KTO: Model Alignment as Prospect Theoretic Optimization</em>, 2024</li>
+<li>论文：Jung et al., <em>Binary Classifier Optimization for Large Language Model Alignment</em>, 2024</li>
+<li>代码：<a href="https://github.com/huggingface/trl/blob/v0.12.0/trl/trainer/kto_trainer.py"><code>trl/trainer/kto_trainer.py</code></a></li>
+<li>博客：HuggingFace, <em>Preference Tuning LLMs with KTO</em></li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/07-advanced-methods/01-grpo.html"><div class="direction">← 上一节</div><div class="title">7.1 GRPO（DeepSeek 系列在用）</div></a>
+<a class="next" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html"><div class="direction">下一节 →</div><div class="title">7.3 SimPO / ORPO / IPO</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>9.1 分布式：DeepSpeed ZeRO 与 FSDP · 第 9 章 工程化 · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li class="current"><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">框架与工程</a>
+  <span class="sep">›</span>
+  第 9 章 工程化
+  <span class="sep">›</span>
+  分布式：DeepSpeed ZeRO 与 FSDP
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 9.1</div>
+  <h1>9.1 分布式：DeepSpeed ZeRO 与 FSDP</h1>
+  <div class="meta"><span>第 9 章 工程化 · 框架与工程</span></div>
+</div>
+
+<p>第 2.3 节给出了显存模型与三种并行的总览。本章聚焦 <strong>RLHF 场景下 ZeRO / FSDP 的实战配置</strong>——尤其是比普通 SFT 多出来的复杂度。</p>
+<h2 class="section" id="rlhf-sft"><span class="secnum">§</span>RLHF 比 SFT 多了什么并行难题</h2>
+<p>普通 SFT：一个 policy 训练 = 一组 GPU + ZeRO-3 / FSDP。</p>
+<p>RLHF PPO：
+- 4 个模型同时存在
+- 其中 2 个训练（actor, critic），2 个只推理（ref, reward）
+- 还要 rollout（generate）
+- 训练与 rollout 用同一份 actor 权重，但模式不同（前者要 backward，后者只 forward 且需要 KV cache）</p>
+<p><strong>结论</strong>：不能简单"全部 ZeRO-3"了事。需要细分。</p>
+<h2 class="section" id="rlhf"><span class="secnum">§</span>RLHF 中各模型的最优策略</h2>
+<table>
+<thead>
+<tr>
+<th>模型</th>
+<th>推荐配置</th>
+<th>原因</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Actor (训练)</td>
+<td>ZeRO-3 + bf16</td>
+<td>训练显存大，必须分片</td>
+</tr>
+<tr>
+<td>Actor (rollout)</td>
+<td>vLLM 独立进程</td>
+<td>ZeRO-3 不支持高效 generate</td>
+</tr>
+<tr>
+<td>Reference</td>
+<td>ZeRO-3 forward only / 或 INT8 量化</td>
+<td>只 inference，不要存优化器状态</td>
+</tr>
+<tr>
+<td>Reward</td>
+<td>同 Reference</td>
+<td>同</td>
+</tr>
+<tr>
+<td>Critic</td>
+<td>ZeRO-3 + bf16</td>
+<td>训练</td>
+</tr>
+</tbody>
+</table>
+<p>注意一个常见误区：<strong>reference 与 reward 不要 enable optimizer</strong>——它们冻结，不需要 Adam states。OpenRLHF 默认正确处理；TRL 中要小心 <code>ref_model</code> 不要不小心 register 到 optimizer。</p>
+<h2 class="section" id="zero-stage"><span class="secnum">§</span>ZeRO Stage 选型表</h2>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>切分</th>
+<th>显存节省</th>
+<th>通信开销</th>
+<th>适用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>无（纯 DP）</td>
+<td>0</td>
+<td>低</td>
+<td>&lt; 1B</td>
+</tr>
+<tr>
+<td>1</td>
+<td>optimizer states</td>
+<td>4x</td>
+<td>与 DP 同</td>
+<td>1-3B</td>
+</tr>
+<tr>
+<td>2</td>
+<td>+ gradients</td>
+<td>8x</td>
+<td>略增</td>
+<td>3-7B</td>
+</tr>
+<tr>
+<td>3</td>
+<td>+ parameters</td>
+<td>Nx</td>
+<td>显著增</td>
+<td>7-70B</td>
+</tr>
+<tr>
+<td>3 + offload</td>
+<td>卸载到 CPU</td>
+<td>极大</td>
+<td>极慢</td>
+<td>资源紧张时救命</td>
+</tr>
+</tbody>
+</table>
+<div class="callout tip"><span class="label">工业实践</span><p>- <strong>ZeRO-2 是 &lt; 7B 的甜点</strong>：性能比 ZeRO-3 好，显存够用
+- <strong>ZeRO-3 是 7B+ 的标配</strong>
+- <strong>ZeRO-3 + offload 是最后手段</strong>，只在显存爆掉时用
+- 不要默认开 offload，性能会下降 30-50%</p>
+</div>
+<h2 class="section" id="deepspeed"><span class="secnum">§</span>DeepSpeed 配置示例</h2>
+<p>7B actor on 8× A100：</p>
+<div class="codehl"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;train_micro_batch_size_per_gpu&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">4</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;gradient_accumulation_steps&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">8</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;bf16&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">&quot;enabled&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="w"> </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;zero_optimization&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">&quot;stage&quot;</span><span class="p">:</span><span class="w"> </span><span class="mi">3</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;offload_optimizer&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">&quot;device&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;cpu&quot;</span><span class="p">,</span>
+<span class="w">      </span><span class="nt">&quot;pin_memory&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">&quot;offload_param&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">      </span><span class="nt">&quot;device&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;none&quot;</span>
+<span class="w">    </span><span class="p">},</span>
+<span class="w">    </span><span class="nt">&quot;overlap_comm&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;contiguous_gradients&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;stage3_max_live_parameters&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">1e9</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;stage3_max_reuse_distance&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">1e9</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;stage3_prefetch_bucket_size&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">5e8</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;stage3_param_persistence_threshold&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">1e6</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">&quot;stage3_gather_16bit_weights_on_model_save&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">&quot;gradient_clipping&quot;</span><span class="p">:</span><span class="w"> </span><span class="mf">1.0</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;wall_clock_breakdown&quot;</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>关键参数：
+- <code>offload_optimizer.device=cpu</code>：把 Adam states 放 CPU RAM，省显存
+- <code>stage3_max_live_parameters</code>：一次最多 gather 多少参数到 GPU，越大越快但显存压力大
+- <code>stage3_prefetch_bucket_size</code>：预取大小</p>
+<h2 class="section" id="fsdp-pytorch"><span class="secnum">§</span>FSDP 配置示例（PyTorch 原生）</h2>
+<p>7B actor on 8× A100：</p>
+<div class="codehl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">torch.distributed.fsdp</span><span class="w"> </span><span class="kn">import</span> <span class="n">FullyShardedDataParallel</span> <span class="k">as</span> <span class="n">FSDP</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">torch.distributed.fsdp.fully_sharded_data_parallel</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">BackwardPrefetch</span><span class="p">,</span> <span class="n">ShardingStrategy</span><span class="p">,</span> <span class="n">CPUOffload</span><span class="p">,</span> <span class="n">MixedPrecision</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">torch.distributed.fsdp.wrap</span><span class="w"> </span><span class="kn">import</span> <span class="n">transformer_auto_wrap_policy</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">transformers.models.llama.modeling_llama</span><span class="w"> </span><span class="kn">import</span> <span class="n">LlamaDecoderLayer</span>
+
+<span class="n">bf16_policy</span> <span class="o">=</span> <span class="n">MixedPrecision</span><span class="p">(</span>
+    <span class="n">param_dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span><span class="p">,</span>
+    <span class="n">reduce_dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span><span class="p">,</span>
+    <span class="n">buffer_dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">auto_wrap_policy</span> <span class="o">=</span> <span class="n">functools</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span>
+    <span class="n">transformer_auto_wrap_policy</span><span class="p">,</span>
+    <span class="n">transformer_layer_cls</span><span class="o">=</span><span class="p">{</span><span class="n">LlamaDecoderLayer</span><span class="p">},</span>
+<span class="p">)</span>
+
+<span class="n">model</span> <span class="o">=</span> <span class="n">FSDP</span><span class="p">(</span>
+    <span class="n">model</span><span class="p">,</span>
+    <span class="n">auto_wrap_policy</span><span class="o">=</span><span class="n">auto_wrap_policy</span><span class="p">,</span>
+    <span class="n">sharding_strategy</span><span class="o">=</span><span class="n">ShardingStrategy</span><span class="o">.</span><span class="n">FULL_SHARD</span><span class="p">,</span>    <span class="c1"># 等价 ZeRO-3</span>
+    <span class="n">mixed_precision</span><span class="o">=</span><span class="n">bf16_policy</span><span class="p">,</span>
+    <span class="n">backward_prefetch</span><span class="o">=</span><span class="n">BackwardPrefetch</span><span class="o">.</span><span class="n">BACKWARD_PRE</span><span class="p">,</span>
+    <span class="n">cpu_offload</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>                                  <span class="c1"># 不卸载，要卸载传 CPUOffload(offload_params=True)</span>
+    <span class="n">device_id</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">current_device</span><span class="p">(),</span>
+    <span class="n">use_orig_params</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>                              <span class="c1"># 支持 LoRA 等场景</span>
+<span class="p">)</span>
+</code></pre></div>
+
+<p><code>use_orig_params=True</code> 对支持 LoRA / 部分参数冻结至关重要——<code>False</code> 时 FSDP 把所有参数视为一个 flat 张量，无法 freeze 子集。</p>
+<h2 class="section" id="zero-vs-fsdp"><span class="secnum">§</span>ZeRO vs FSDP 怎么选</h2>
+<table>
+<thead>
+<tr>
+<th>场景</th>
+<th>推荐</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>已有 DeepSpeed 工具链</td>
+<td>ZeRO</td>
+</tr>
+<tr>
+<td>喜欢 PyTorch 原生</td>
+<td>FSDP</td>
+</tr>
+<tr>
+<td>与 Megatron 结合</td>
+<td>DeepSpeed（Megatron-DeepSpeed 路径成熟）</td>
+</tr>
+<tr>
+<td>复杂自定义 hook</td>
+<td>FSDP（更易插入）</td>
+</tr>
+<tr>
+<td>简单 RLHF</td>
+<td>ZeRO（accelerate 配置最简单）</td>
+</tr>
+</tbody>
+</table>
+<p>OpenRLHF 默认 ZeRO，veRL 同时支持，2024 年起 FSDP backend 在 veRL 里逐渐成熟。</p>
+<h2 class="section" id="gradient-checkpointing"><span class="secnum">§</span>Gradient Checkpointing：必须开的省显存技</h2>
+<p>激活显存与序列长度 × batch × hidden 成正比。Gradient checkpointing 把激活分段重算：</p>
+<div class="codehl"><pre><span></span><code><span class="n">model</span><span class="o">.</span><span class="n">gradient_checkpointing_enable</span><span class="p">()</span>
+</code></pre></div>
+
+<p>代价：训练时间 +30-40%。<strong>收益</strong>：激活显存降 70-80%。RLHF 长序列场景几乎必开。</p>
+<p>OpenRLHF 命令行：<code>--gradient_checkpointing</code>。</p>
+<h2 class="section" id="flash-attention-23"><span class="secnum">§</span>Flash Attention 2/3：必装</h2>
+<p>Flash-Attn 不只是快，<strong>还显著省显存</strong>（O(N) vs O(N²)）。RLHF 长序列尤其受益。</p>
+<div class="codehl"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>flash-attn<span class="w"> </span>--no-build-isolation
+</code></pre></div>
+
+<p>加载模型：</p>
+<div class="codehl"><pre><span></span><code><span class="n">model</span> <span class="o">=</span> <span class="n">AutoModelForCausalLM</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span>
+    <span class="n">model_name</span><span class="p">,</span>
+    <span class="n">torch_dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span><span class="p">,</span>
+    <span class="n">attn_implementation</span><span class="o">=</span><span class="s2">&quot;flash_attention_2&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+</code></pre></div>
+
+<p>Flash-Attn 3 在 H100 上比 2 再快 2x，但还不支持所有模型架构，按需启用。</p>
+<h2 class="section" id="accelerate-configzero-3-bf16-8"><span class="secnum">§</span>一份完整的 accelerate config（ZeRO-3 + bf16 + 8卡）</h2>
+<p><code>configs/zero3.yaml</code>：</p>
+<div class="codehl"><pre><span></span><code><span class="nt">compute_environment</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">LOCAL_MACHINE</span>
+<span class="nt">debug</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+<span class="nt">deepspeed_config</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">deepspeed_multinode_launcher</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">standard</span>
+<span class="w">  </span><span class="nt">gradient_accumulation_steps</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8</span>
+<span class="w">  </span><span class="nt">gradient_clipping</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.0</span>
+<span class="w">  </span><span class="nt">offload_optimizer_device</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">cpu</span>
+<span class="w">  </span><span class="nt">offload_param_device</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">none</span>
+<span class="w">  </span><span class="nt">zero3_init_flag</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">  </span><span class="nt">zero3_save_16bit_model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">  </span><span class="nt">zero_stage</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+<span class="nt">distributed_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DEEPSPEED</span>
+<span class="nt">downcast_bf16</span><span class="p">:</span><span class="w"> </span><span class="s">&#39;no&#39;</span>
+<span class="nt">machine_rank</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0</span>
+<span class="nt">main_training_function</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">main</span>
+<span class="nt">mixed_precision</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">bf16</span>
+<span class="nt">num_machines</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<span class="nt">num_processes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8</span>
+<span class="nt">rdzv_backend</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">static</span>
+<span class="nt">same_network</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="nt">tpu_env</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[]</span>
+<span class="nt">tpu_use_cluster</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+<span class="nt">tpu_use_sudo</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+<span class="nt">use_cpu</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">false</span>
+</code></pre></div>
+
+<p>启动：<code>accelerate launch --config_file configs/zero3.yaml train.py</code></p>
+<h2 class="section" id="_1"><span class="secnum">§</span>多机训练</h2>
+<p>8 卡不够，要 16/32/64 卡时——</p>
+<h3 id="deepspeed_1">DeepSpeed 多机</h3>
+<div class="codehl"><pre><span></span><code><span class="c1"># hostfile</span>
+<span class="c1"># node1 slots=8</span>
+<span class="c1"># node2 slots=8</span>
+
+deepspeed<span class="w"> </span>--num_nodes<span class="o">=</span><span class="m">2</span><span class="w"> </span>--num_gpus<span class="o">=</span><span class="m">8</span><span class="w"> </span>--hostfile<span class="o">=</span>hostfile<span class="w"> </span>train.py
+</code></pre></div>
+
+<p>需要：
+- 节点间 SSH 免密
+- 共享 NFS 或同步代码
+- NCCL 网络通：<code>NCCL_SOCKET_IFNAME=eth0 NCCL_IB_DISABLE=0</code></p>
+<h3 id="ray-clusteropenrlhf-verl">Ray Cluster（OpenRLHF / veRL 用）</h3>
+<div class="codehl"><pre><span></span><code><span class="c1"># head node</span>
+ray<span class="w"> </span>start<span class="w"> </span>--head<span class="w"> </span>--port<span class="o">=</span><span class="m">6379</span>
+
+<span class="c1"># worker nodes</span>
+ray<span class="w"> </span>start<span class="w"> </span>--address<span class="o">=</span>&lt;head_ip&gt;:6379
+</code></pre></div>
+
+<p>然后正常 submit job，Ray 自动分布到 cluster。</p>
+<h2 class="section" id="_2"><span class="secnum">§</span>调试技巧</h2>
+<ol>
+<li><strong>单机单卡先跑通</strong>：所有训练问题先在 single GPU 上 reproduce</li>
+<li><strong>OOM</strong>：先 <code>nvidia-smi</code> 看哪类显存（model / activation / KV）爆，再针对性优化</li>
+<li><strong>NCCL hang</strong>：<code>export NCCL_DEBUG=INFO</code>，看通信卡在哪</li>
+<li><strong>训练慢</strong>：用 <code>torch.profiler</code> 看 GPU 利用率，常见原因是 dataloader 慢、padding 多、generation 阻塞 training</li>
+</ol>
+<h2 class="section" id="oom"><span class="secnum">§</span>常见 OOM 处理顺序（按试错顺序）</h2>
+<ol>
+<li>Enable <code>gradient_checkpointing</code></li>
+<li>Reduce <code>per_device_train_batch_size</code>，加 <code>gradient_accumulation_steps</code></li>
+<li>Switch to flash-attn 2</li>
+<li>Switch to ZeRO-3（如果是 ZeRO-2）</li>
+<li>Enable <code>offload_optimizer</code> (CPU)</li>
+<li>Reduce <code>max_length</code> (截断输入)</li>
+<li>Switch to LoRA (大幅省显存)</li>
+<li>Enable <code>offload_param</code> (CPU)，最后手段</li>
+</ol>
+<h2 class="section" id="_3"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>论文：Rajbhandari et al., <em>ZeRO</em>, 2020</li>
+<li>论文：Korthikanti et al., <em>Reducing Activation Recomputation</em>, 2022</li>
+<li>论文：Dao, <em>FlashAttention-2</em>, 2023</li>
+<li>文档：<a href="https://www.deepspeed.ai/tutorials/">DeepSpeed Tutorials</a></li>
+<li>文档：<a href="https://pytorch.org/tutorials/intermediate/FSDP_tutorial.html">PyTorch FSDP</a></li>
+<li>博客：HuggingFace, <em>Methods and tools for efficient training on a single GPU</em></li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/08-frameworks/04-verl.html"><div class="direction">← 上一节</div><div class="title">8.4 veRL</div></a>
+<a class="next" href="../../docs/09-engineering/02-lora-peft.html"><div class="direction">下一节 →</div><div class="title">9.2 LoRA / QLoRA / PEFT</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

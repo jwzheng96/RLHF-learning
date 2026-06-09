@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>大模型 RLHF 全流程教程 · LLM RLHF Tutorial</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  body { background: var(--bg); }
+  main.home {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 56px 72px 100px;
+  }
+  @media (max-width: 980px) {
+    main.home { padding: 28px 20px 80px; }
+  }
+</style>
+</head>
+<body>
+<main class="home">
+
+<div class="hero">
+  <h1>大模型 RLHF 全流程教程</h1>
+  <p class="tagline">从 SFT / Reward Model 到 PPO / DPO / GRPO，结合 TRL / OpenRLHF / veRL 源码。</p>
+  <div class="author">
+    11 章 / 32 节 &nbsp;·&nbsp;
+    4 个最小示例 &nbsp;·&nbsp;
+    源码定位 TRL · OpenRLHF · DeepSpeed-Chat · veRL
+  </div>
+</div>
+
+<h2 class="section" style="margin-top: 0;"><span class="secnum">·</span>目录</h2>
+
+<div class="toc-part">
+  <div class="part-banner">
+    <span class="part-num">PART A</span>
+    <span class="part-name">引言与基础</span>
+  </div>
+  <ul class="toc-list">
+    <li>
+      <span class="num">01</span>
+      <span class="title">
+        <a href="docs/01-introduction/01-what-is-rlhf.html">引言：RLHF 是什么、不是什么</a>
+        <span class="desc">为什么 Pretrain + SFT 不够 · InstructGPT 三阶段范式 · 统一目标函数</span>
+      </span>
+      <span class="pages">3 节</span>
+    </li>
+    <li>
+      <span class="num">02</span>
+      <span class="title">
+        <a href="docs/02-foundations/01-llm-basics.html">基础回顾：LLM / RL / 分布式</a>
+        <span class="desc">LLM 三阶段范式 · 强化学习关键概念 · DeepSpeed/FSDP 显存模型</span>
+      </span>
+      <span class="pages">3 节</span>
+    </li>
+  </ul>
+</div>
+
+<div class="toc-part">
+  <div class="part-banner">
+    <span class="part-num">PART B</span>
+    <span class="part-name">三阶段范式</span>
+  </div>
+  <ul class="toc-list">
+    <li>
+      <span class="num">03</span>
+      <span class="title">
+        <a href="docs/03-sft/01-sft-theory.html">SFT（监督微调）</a>
+        <span class="desc">Loss masking · 数据流水线 · TRL SFTTrainer 全程剖析</span>
+      </span>
+      <span class="pages">3 节</span>
+    </li>
+    <li>
+      <span class="num">04</span>
+      <span class="title">
+        <a href="docs/04-reward-modeling/01-rm-theory.html">Reward Modeling</a>
+        <span class="desc">Bradley-Terry · 偏好数据流水线 · TRL RewardTrainer 与 RewardBench</span>
+      </span>
+      <span class="pages">3 节</span>
+    </li>
+    <li>
+      <span class="num">05</span>
+      <span class="title">
+        <a href="docs/05-ppo/01-ppo-theory.html">PPO（经典 RLHF 主力）</a>
+        <span class="desc">PG → PPO 推导 · 四模型架构 · TRL + OpenRLHF 双源码剖析</span>
+      </span>
+      <span class="pages">4 节</span>
+    </li>
+  </ul>
+</div>
+
+<div class="toc-part">
+  <div class="part-banner">
+    <span class="part-num">PART C</span>
+    <span class="part-name">现代偏好优化</span>
+  </div>
+  <ul class="toc-list">
+    <li>
+      <span class="num">06</span>
+      <span class="title">
+        <a href="docs/06-dpo/01-dpo-derivation.html">DPO（无 Reward Model 派）</a>
+        <span class="desc">从 RLHF 目标到分类损失的完整推导 · TRL DPOTrainer</span>
+      </span>
+      <span class="pages">2 节</span>
+    </li>
+    <li>
+      <span class="num">07</span>
+      <span class="title">
+        <a href="docs/07-advanced-methods/01-grpo.html">进阶：GRPO / KTO / SimPO / ORPO / IPO / RLAIF / CAI</a>
+        <span class="desc">DeepSeek 的 GRPO · 单边数据的 KTO · 一阶段对齐的 ORPO · Constitutional AI</span>
+      </span>
+      <span class="pages">4 节</span>
+    </li>
+  </ul>
+</div>
+
+<div class="toc-part">
+  <div class="part-banner">
+    <span class="part-num">PART D</span>
+    <span class="part-name">框架与工程</span>
+  </div>
+  <ul class="toc-list">
+    <li>
+      <span class="num">08</span>
+      <span class="title">
+        <a href="docs/08-frameworks/01-trl.html">主流开源框架横评</a>
+        <span class="desc">TRL · OpenRLHF · DeepSpeed-Chat · veRL，各自的定位与适用规模</span>
+      </span>
+      <span class="pages">4 节</span>
+    </li>
+    <li>
+      <span class="num">09</span>
+      <span class="title">
+        <a href="docs/09-engineering/01-distributed-training.html">工程化</a>
+        <span class="desc">DeepSpeed/FSDP · LoRA/QLoRA · vLLM Rollout · 显存优化清单</span>
+      </span>
+      <span class="pages">4 节</span>
+    </li>
+  </ul>
+</div>
+
+<div class="toc-part">
+  <div class="part-banner">
+    <span class="part-num">PART E</span>
+    <span class="part-name">评估与工业实践</span>
+  </div>
+  <ul class="toc-list">
+    <li>
+      <span class="num">10</span>
+      <span class="title">
+        <a href="docs/10-evaluation/01-reward-hacking.html">评估</a>
+        <span class="desc">Reward Hacking 成因与对策 · MT-Bench / AlpacaEval / Arena-Hard 评测体系</span>
+      </span>
+      <span class="pages">2 节</span>
+    </li>
+    <li>
+      <span class="num">11</span>
+      <span class="title">
+        <a href="docs/11-industry-practice/01-data-pipeline.html">工业实践</a>
+        <span class="desc">偏好数据流水线设计 · Iterative DPO / Online RLHF · LLaMA-2 / Tülu-3 / DeepSeek-V3 案例</span>
+      </span>
+      <span class="pages">3 节</span>
+    </li>
+  </ul>
+</div>
+
+<h2 class="section"><span class="secnum">·</span>最小示例</h2>
+
+<table>
+  <thead>
+    <tr>
+      <th>示例</th>
+      <th style="width:200px">用途</th>
+      <th style="width:140px">显存</th>
+      <th style="width:140px">时长</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr><td><a href="examples/minimal-sft/README.md"><code>minimal-sft</code></a></td><td>SFT 最小复现</td><td>单张 24G</td><td>30-60 min</td></tr>
+    <tr><td><a href="examples/minimal-rm/README.md"><code>minimal-rm</code></a></td>  <td>Reward Model 训练</td><td>单张 24G</td><td>30-60 min</td></tr>
+    <tr><td><a href="examples/minimal-dpo/README.md"><code>minimal-dpo</code></a></td><td>DPO + LoRA 跑通</td><td>单张 24G</td><td>40-60 min</td></tr>
+    <tr><td><a href="examples/minimal-ppo/README.md"><code>minimal-ppo</code></a></td><td>TRL PPOTrainer 跑通</td><td>单张 40G+</td><td>1-3 hr</td></tr>
+  </tbody>
+</table>
+
+</main>
+</body>
+</html>

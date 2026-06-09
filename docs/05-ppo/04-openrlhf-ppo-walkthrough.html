@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5.4 代码剖析：OpenRLHF Ray + vLLM 版 PPO · 第 5 章 PPO · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li class="current"><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">三阶段范式</a>
+  <span class="sep">›</span>
+  第 5 章 PPO
+  <span class="sep">›</span>
+  代码剖析：OpenRLHF Ray + vLLM 版 PPO
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 5.4</div>
+  <h1>5.4 代码剖析：OpenRLHF Ray + vLLM 版 PPO</h1>
+  <div class="meta"><span>第 5 章 PPO · 三阶段范式</span></div>
+</div>
+
+<p><a href="https://github.com/OpenRLHF/OpenRLHF">OpenRLHF</a> 是目前最成熟的 <strong>工业级</strong> RLHF 框架之一。它解决了 TRL 在 7B+ 模型上「<strong>慢、显存不够、调度复杂</strong>」的问题，方法是：</p>
+<ul>
+<li>用 <strong>Ray</strong> 编排多角色分离</li>
+<li>用 <strong>vLLM</strong> 加速 rollout</li>
+<li>用 <strong>DeepSpeed ZeRO-3</strong> + offload 训大模型</li>
+</ul>
+<p>本节走读它的 PPO 实现，对比 TRL 的差异。</p>
+<h2 class="section" id="_1"><span class="secnum">§</span>总体架构</h2>
+<pre class="mermaid">flowchart TB
+    Driver[&quot;Ray Driver&lt;br/&gt;PPO main loop&quot;]
+    Driver --&gt; Actor[&quot;Actor Group&lt;br/&gt;ZeRO-3 · 训练&quot;]
+    Driver --&gt; Ref[&quot;Reference Group&lt;br/&gt;ZeRO · 推理&quot;]
+    Driver --&gt; Reward[&quot;Reward Group&lt;br/&gt;ZeRO · 推理&quot;]
+    Driver --&gt; Critic[&quot;Critic Group&lt;br/&gt;ZeRO-3 · 训练&quot;]
+    Driver --&gt; vLLM[&quot;vLLM Group&lt;br/&gt;TP=N · rollout&quot;]
+    Actor -.每 step NCCL 广播权重.-&gt; vLLM
+    vLLM -.responses.-&gt; Reward
+    vLLM -.responses.-&gt; Ref
+    vLLM -.responses.-&gt; Critic
+
+    classDef m   fill:#f3f1e8,stroke:#8b1538,stroke-width:1px,color:#2a2723
+    classDef inf fill:#e9e6d9,stroke:#807c70,color:#4d4a44
+    classDef gen fill:#ecf3eb,stroke:#2f5d3a,color:#2a2723
+    class Driver,Actor,Critic m
+    class Ref,Reward inf
+    class vLLM gen
+</pre>
+<p>5 个 Ray actor 组：
+- <strong>Actor</strong>（policy）：训练，ZeRO-3
+- <strong>Reference</strong>：冻结，只推理
+- <strong>Reward</strong>：冻结，只推理
+- <strong>Critic</strong>（value）：训练，ZeRO-3
+- <strong>vLLM</strong>：专门跑 rollout，TP（tensor parallel）切分</p>
+<p>每组独立 GPU 资源。这种解耦使得：
+1. Reference/Reward 用更少 GPU 跑（甚至 INT8 量化）
+2. vLLM 独占 GPU 做高效 generation
+3. Actor 训练完一步，新权重通过 NCCL 广播给 vLLM</p>
+<h2 class="section" id="ppo"><span class="secnum">§</span>启动一个 PPO 任务</h2>
+<p>OpenRLHF 用 Ray 启动脚本：</p>
+<div class="codehl"><pre><span></span><code><span class="c1"># train_ppo_ray.sh</span>
+ray<span class="w"> </span>start<span class="w"> </span>--head<span class="w"> </span>--num-gpus<span class="o">=</span><span class="m">8</span>
+
+python<span class="w"> </span>-m<span class="w"> </span>openrlhf.cli.train_ppo_ray<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--pretrain<span class="w"> </span>./sft-qwen-7b<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--reward_pretrain<span class="w"> </span>./rm-qwen-7b<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--ref_num_nodes<span class="w"> </span><span class="m">1</span><span class="w"> </span>--ref_num_gpus_per_node<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--reward_num_nodes<span class="w"> </span><span class="m">1</span><span class="w"> </span>--reward_num_gpus_per_node<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--critic_num_nodes<span class="w"> </span><span class="m">1</span><span class="w"> </span>--critic_num_gpus_per_node<span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--actor_num_nodes<span class="w"> </span><span class="m">1</span><span class="w"> </span>--actor_num_gpus_per_node<span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--vllm_num_engines<span class="w"> </span><span class="m">2</span><span class="w"> </span>--vllm_tensor_parallel_size<span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--colocate_actor_ref<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--colocate_critic_reward<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--train_batch_size<span class="w"> </span><span class="m">128</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--rollout_batch_size<span class="w"> </span><span class="m">1024</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--micro_train_batch_size<span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--micro_rollout_batch_size<span class="w"> </span><span class="m">16</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--max_samples<span class="w"> </span><span class="m">100000</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--num_episodes<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--prompt_max_len<span class="w"> </span><span class="m">1024</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--generate_max_len<span class="w"> </span><span class="m">1024</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--actor_learning_rate<span class="w"> </span>5e-7<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--critic_learning_rate<span class="w"> </span>9e-6<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--init_kl_coef<span class="w"> </span><span class="m">0</span>.01<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--use_wandb<span class="w"> </span><span class="nb">true</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--save_path<span class="w"> </span>./ppo-qwen-7b
+</code></pre></div>
+
+<p>注意几个独有参数：
+- <code>colocate_actor_ref</code>：把 actor 和 reference 部署在同一组 GPU 上（节省资源）
+- <code>colocate_critic_reward</code>：critic 和 reward 同 GPU
+- <code>vllm_num_engines × tensor_parallel_size</code>：rollout 资源
+- <code>train_batch_size</code> vs <code>micro_train_batch_size</code>：前者总 batch，后者每张卡每次</p>
+<h2 class="section" id="traineropenrlhftrainerppo_trainerppotrainer"><span class="secnum">§</span>核心 trainer：<code>openrlhf.trainer.ppo_trainer.PPOTrainer</code></h2>
+<p>主循环精简：</p>
+<div class="codehl"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">PPOTrainer</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">fit</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+        <span class="k">for</span> <span class="n">episode</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">num_episodes</span><span class="p">):</span>
+            <span class="k">for</span> <span class="n">prompts</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">prompt_dataloader</span><span class="p">:</span>
+                <span class="c1"># 1. 用 vLLM 生成 response（异步、batched）</span>
+                <span class="n">samples</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">experience_maker</span><span class="o">.</span><span class="n">make_experience_list</span><span class="p">(</span><span class="n">prompts</span><span class="p">)</span>
+                <span class="c1"># samples 里有：sequences, attention_mask, action_mask,</span>
+                <span class="c1">#              values, rewards, advantages, returns</span>
+
+                <span class="c1"># 2. PPO 多个 epoch 更新</span>
+                <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">max_epochs</span><span class="p">):</span>
+                    <span class="k">for</span> <span class="n">batch</span> <span class="ow">in</span> <span class="n">samples</span><span class="o">.</span><span class="n">chunk</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">micro_train_batch_size</span><span class="p">):</span>
+                        <span class="n">actor_loss</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">actor</span><span class="o">.</span><span class="n">training_step</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span>
+                        <span class="n">critic_loss</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">critic</span><span class="o">.</span><span class="n">training_step</span><span class="p">(</span><span class="n">batch</span><span class="p">)</span>
+
+                <span class="c1"># 3. 同步新权重给 vLLM</span>
+                <span class="bp">self</span><span class="o">.</span><span class="n">_broadcast_to_vllm</span><span class="p">()</span>
+</code></pre></div>
+
+<p>精髓在 <code>make_experience_list</code>——这是 OpenRLHF 与 TRL 设计哲学的主要差异。</p>
+<h2 class="section" id="make_experience_listexperience-maker"><span class="secnum">§</span><code>make_experience_list</code>：experience maker 模式</h2>
+<p><code>openrlhf/trainer/ppo_utils/experience_maker.py</code>。这个函数是 PPO 一次 rollout 的全部 IO：</p>
+<div class="codehl"><pre><span></span><code><span class="k">class</span><span class="w"> </span><span class="nc">RemoteExperienceMaker</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="nf">make_experience_list</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">all_prompts</span><span class="p">):</span>
+        <span class="c1"># 1) vLLM 生成</span>
+        <span class="n">samples_list</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_generate_with_vllm</span><span class="p">(</span><span class="n">all_prompts</span><span class="p">)</span>
+        <span class="c1"># samples_list: List[Samples], 每个含 prompt + response tokens</span>
+
+        <span class="c1"># 2) 并行收集 log_probs / ref_log_probs / values / rewards</span>
+        <span class="n">experience_list</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">samples</span> <span class="ow">in</span> <span class="n">samples_list</span><span class="p">:</span>
+            <span class="c1"># actor: 计算当前 policy 的 log_prob</span>
+            <span class="n">base_action_log_probs_ref</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">initial_model</span><span class="o">.</span><span class="n">forward</span><span class="o">.</span><span class="n">remote</span><span class="p">(</span>
+                <span class="n">samples</span><span class="o">.</span><span class="n">sequences</span><span class="p">,</span> <span class="o">...</span>
+            <span class="p">)</span>
+            <span class="n">action_log_probs_ref</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">actor</span><span class="o">.</span><span class="n">forward</span><span class="o">.</span><span class="n">remote</span><span class="p">(</span><span class="n">samples</span><span class="o">.</span><span class="n">sequences</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
+            <span class="n">value_ref</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">critic</span><span class="o">.</span><span class="n">forward</span><span class="o">.</span><span class="n">remote</span><span class="p">(</span><span class="n">samples</span><span class="o">.</span><span class="n">sequences</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
+            <span class="n">reward_ref</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">reward_model</span><span class="o">.</span><span class="n">forward</span><span class="o">.</span><span class="n">remote</span><span class="p">(</span><span class="n">samples</span><span class="o">.</span><span class="n">sequences</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
+
+            <span class="c1"># 这四个 Ray 远程调用是异步的，可以 overlap</span>
+            <span class="n">base_log_probs</span><span class="p">,</span> <span class="n">log_probs</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">rewards</span> <span class="o">=</span> <span class="n">ray</span><span class="o">.</span><span class="n">get</span><span class="p">([</span>
+                <span class="n">base_action_log_probs_ref</span><span class="p">,</span> <span class="n">action_log_probs_ref</span><span class="p">,</span>
+                <span class="n">value_ref</span><span class="p">,</span> <span class="n">reward_ref</span>
+            <span class="p">])</span>
+
+            <span class="c1"># 3) 本地组装 advantages / returns</span>
+            <span class="n">kl</span> <span class="o">=</span> <span class="n">log_probs</span> <span class="o">-</span> <span class="n">base_log_probs</span>
+            <span class="n">shaped_rewards</span> <span class="o">=</span> <span class="o">-</span><span class="bp">self</span><span class="o">.</span><span class="n">kl_ctl</span> <span class="o">*</span> <span class="n">kl</span>
+            <span class="n">shaped_rewards</span><span class="p">[</span><span class="o">...</span><span class="p">,</span> <span class="o">-</span><span class="mi">1</span><span class="p">]</span> <span class="o">+=</span> <span class="n">rewards</span>
+
+            <span class="n">advantages</span><span class="p">,</span> <span class="n">returns</span> <span class="o">=</span> <span class="n">compute_advantages_and_returns</span><span class="p">(</span>
+                <span class="n">shaped_rewards</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">action_mask</span><span class="p">,</span>
+                <span class="n">gamma</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">gamma</span><span class="p">,</span> <span class="n">lam</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">lam</span><span class="p">,</span>
+            <span class="p">)</span>
+
+            <span class="n">experience_list</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">Experience</span><span class="p">(</span>
+                <span class="n">sequences</span><span class="o">=</span><span class="n">samples</span><span class="o">.</span><span class="n">sequences</span><span class="p">,</span>
+                <span class="n">action_log_probs</span><span class="o">=</span><span class="n">log_probs</span><span class="p">,</span>
+                <span class="n">values</span><span class="o">=</span><span class="n">values</span><span class="p">,</span>
+                <span class="n">returns</span><span class="o">=</span><span class="n">returns</span><span class="p">,</span>
+                <span class="n">advantages</span><span class="o">=</span><span class="n">advantages</span><span class="p">,</span>
+                <span class="o">...</span>
+            <span class="p">))</span>
+        <span class="k">return</span> <span class="n">experience_list</span>
+</code></pre></div>
+
+<p><strong>关键优势</strong>：
+1. <strong>rollout 与 score 并行</strong>：生成的同时 ref/reward 已经开始打分
+2. <strong>远程模型可以是另一台机器</strong>：Ray 抽象掉了网络细节
+3. <strong>vLLM 集成</strong>：generation 走 PagedAttention，速度比 HF generate 快 5-10x</p>
+<h2 class="section" id="vllm"><span class="secnum">§</span>vLLM 集成的细节</h2>
+<p>OpenRLHF 在 <code>openrlhf/trainer/ray/vllm_engine.py</code> 里包了一个 <code>LLMRayActor</code>：</p>
+<div class="codehl"><pre><span></span><code><span class="nd">@ray</span><span class="o">.</span><span class="n">remote</span><span class="p">(</span><span class="n">num_gpus</span><span class="o">=</span><span class="n">N</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">LLMRayActor</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__init__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="o">...</span><span class="p">):</span>
+        <span class="kn">from</span><span class="w"> </span><span class="nn">vllm</span><span class="w"> </span><span class="kn">import</span> <span class="n">LLM</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">llm</span> <span class="o">=</span> <span class="n">LLM</span><span class="p">(</span><span class="n">model_path</span><span class="p">,</span> <span class="n">tensor_parallel_size</span><span class="o">=</span><span class="n">N</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">generate</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">prompts</span><span class="p">,</span> <span class="n">sampling_params</span><span class="p">):</span>
+        <span class="k">return</span> <span class="bp">self</span><span class="o">.</span><span class="n">llm</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="n">prompts</span><span class="p">,</span> <span class="n">sampling_params</span><span class="p">)</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">init_process_group</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">master_address</span><span class="p">,</span> <span class="n">master_port</span><span class="p">,</span> <span class="n">rank</span><span class="p">,</span> <span class="n">world_size</span><span class="p">):</span>
+        <span class="c1"># 加入与 actor 训练 group 的 NCCL 通信组</span>
+        <span class="o">...</span>
+
+    <span class="k">def</span><span class="w"> </span><span class="nf">update_weight</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">name</span><span class="p">,</span> <span class="n">dtype</span><span class="p">,</span> <span class="n">shape</span><span class="p">,</span> <span class="n">empty_cache</span><span class="o">=</span><span class="kc">False</span><span class="p">):</span>
+        <span class="c1"># 接收 actor 广播的新权重，写入 vLLM 内存</span>
+        <span class="o">...</span>
+</code></pre></div>
+
+<p>actor 每 step 训完后调 <code>update_weight</code>，把所有 layer 的权重 NCCL 广播给 vLLM。这避免了"训完写盘 → vLLM 重启 → load"的高开销路径。</p>
+<p>具体广播代码在 <code>openrlhf/trainer/ray/launcher.py:_broadcast_to_vllm</code>：</p>
+<div class="codehl"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">_broadcast_to_vllm</span><span class="p">(</span><span class="bp">self</span><span class="p">):</span>
+    <span class="k">for</span> <span class="n">name</span><span class="p">,</span> <span class="n">param</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">actor</span><span class="o">.</span><span class="n">model</span><span class="o">.</span><span class="n">named_parameters</span><span class="p">():</span>
+        <span class="n">shape</span> <span class="o">=</span> <span class="n">param</span><span class="o">.</span><span class="n">shape</span>
+        <span class="c1"># NCCL broadcast to all vLLM workers</span>
+        <span class="n">torch</span><span class="o">.</span><span class="n">distributed</span><span class="o">.</span><span class="n">broadcast</span><span class="p">(</span><span class="n">param</span><span class="o">.</span><span class="n">data</span><span class="p">,</span> <span class="n">src</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">group</span><span class="o">=</span><span class="bp">self</span><span class="o">.</span><span class="n">vllm_group</span><span class="p">)</span>
+        <span class="c1"># vLLM 端调 update_weight 写入</span>
+        <span class="k">for</span> <span class="n">engine</span> <span class="ow">in</span> <span class="bp">self</span><span class="o">.</span><span class="n">vllm_engines</span><span class="p">:</span>
+            <span class="n">engine</span><span class="o">.</span><span class="n">update_weight</span><span class="o">.</span><span class="n">remote</span><span class="p">(</span><span class="n">name</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">param</span><span class="o">.</span><span class="n">dtype</span><span class="p">),</span> <span class="n">shape</span><span class="p">)</span>
+</code></pre></div>
+
+<div class="callout tip"><span class="label">工业实践</span><p>权重同步是 OpenRLHF 设计中最巧妙的部分。70B 模型大约 140GB 权重，NCCL 在 8 卡内网络上可以 1-2 秒同步完。如果用「写盘 → reload」路径要 60-120 秒。</p>
+</div>
+<h2 class="section" id="kl-k3-k1"><span class="secnum">§</span>KL 估计：用 k3 而非 k1</h2>
+<p>OpenRLHF 默认用 k3（无偏低方差 KL 估计），见 <code>openrlhf/models/utils.py</code>：</p>
+<div class="codehl"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">compute_approx_kl</span><span class="p">(</span><span class="n">log_probs</span><span class="p">,</span> <span class="n">log_probs_base</span><span class="p">,</span> <span class="n">action_mask</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;k3 估计：(e^log_ratio - 1) - log_ratio, 等价于 (π_ref/π - 1 - log(π_ref/π))&quot;&quot;&quot;</span>
+    <span class="n">log_ratio</span> <span class="o">=</span> <span class="n">log_probs</span> <span class="o">-</span> <span class="n">log_probs_base</span>
+    <span class="n">log_ratio</span> <span class="o">=</span> <span class="o">-</span><span class="n">log_ratio</span>
+    <span class="n">log_ratio_exp</span> <span class="o">=</span> <span class="n">log_ratio</span><span class="o">.</span><span class="n">exp</span><span class="p">()</span>
+    <span class="n">approx_kl</span> <span class="o">=</span> <span class="n">log_ratio_exp</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">-</span> <span class="n">log_ratio</span>
+    <span class="k">if</span> <span class="n">action_mask</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">approx_kl</span> <span class="o">=</span> <span class="n">approx_kl</span> <span class="o">*</span> <span class="n">action_mask</span>
+    <span class="k">return</span> <span class="n">approx_kl</span>
+</code></pre></div>
+
+<p>TRL 默认用 k1（<code>log π - log π_ref</code>），数学上偏好（无偏但方差大）。两者训出的模型几乎无差异，但 k3 在 log 里更平滑——OpenRLHF 选它是为了 metric 看起来更平稳。</p>
+<h2 class="section" id="trl"><span class="secnum">§</span>与 TRL 的对比</h2>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>TRL PPO</th>
+<th>OpenRLHF PPO</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>适用规模</td>
+<td>&lt; 13B</td>
+<td>7B – 70B+</td>
+</tr>
+<tr>
+<td>编排</td>
+<td>单进程 + accelerate</td>
+<td>Ray multi-actor</td>
+</tr>
+<tr>
+<td>Rollout</td>
+<td>HF generate (慢)</td>
+<td>vLLM (快 5-10x)</td>
+</tr>
+<tr>
+<td>显存模型</td>
+<td>所有模型同进程</td>
+<td>各角色独立 GPU 组</td>
+</tr>
+<tr>
+<td>学习曲线</td>
+<td>简单</td>
+<td>较陡（要懂 Ray）</td>
+</tr>
+<tr>
+<td>调试便利</td>
+<td>高</td>
+<td>中（Ray 跨进程 debug 难）</td>
+</tr>
+<tr>
+<td>性能</td>
+<td>中</td>
+<td>高</td>
+</tr>
+</tbody>
+</table>
+<p><strong>选型建议</strong>：
+- 学习 / 单机 / &lt; 7B：用 TRL
+- 7B+ / 多机 / 生产：用 OpenRLHF 或 veRL</p>
+<h2 class="section" id="_2"><span class="secnum">§</span>监控指标对比</h2>
+<p>OpenRLHF 自带 W&amp;B 集成，关键 panel：</p>
+<ul>
+<li><code>actor/policy_loss</code>, <code>actor/clip_ratio</code>, <code>actor/entropy</code></li>
+<li><code>critic/value_loss</code>, <code>critic/explained_variance</code></li>
+<li><code>objective/kl</code>, <code>objective/rewards</code>, <code>objective/reward_clipped</code></li>
+<li><code>system/gpu_mem_actor</code>, <code>system/gpu_mem_vllm</code></li>
+<li><code>time/generation</code>, <code>time/score</code>, <code>time/train</code></li>
+</ul>
+<p><strong>explained_variance</strong> = <code>1 - Var(R - V) / Var(R)</code>，理想 0.5-0.9。&lt;0.2 说明 value 学得很差。</p>
+<h2 class="section" id="7b-ppo"><span class="secnum">§</span>一份生产级 7B PPO 配置示例</h2>
+<div class="codehl"><pre><span></span><code><span class="c1"># 8 卡 A100/H100，资源分配：</span>
+<span class="c1">#   2 卡 vLLM (TP=2)</span>
+<span class="c1">#   2 卡 Actor (ZeRO-3)</span>
+<span class="c1">#   2 卡 Critic (ZeRO-3) + Reward (colocate)</span>
+<span class="c1">#   2 卡 Reference</span>
+
+python<span class="w"> </span>-m<span class="w"> </span>openrlhf.cli.train_ppo_ray<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--pretrain<span class="w"> </span>./sft-qwen-7b<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--reward_pretrain<span class="w"> </span>./rm-qwen-7b<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--critic_pretrain<span class="w"> </span>./rm-qwen-7b<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--save_path<span class="w"> </span>./ckpt-ppo-qwen-7b<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--logging_steps<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--eval_steps<span class="w"> </span><span class="m">100</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--save_steps<span class="w"> </span><span class="m">200</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--micro_train_batch_size<span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--train_batch_size<span class="w"> </span><span class="m">128</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--micro_rollout_batch_size<span class="w"> </span><span class="m">16</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--rollout_batch_size<span class="w"> </span><span class="m">1024</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--max_samples<span class="w"> </span><span class="m">100000</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--max_epochs<span class="w"> </span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--prompt_max_len<span class="w"> </span><span class="m">1024</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--generate_max_len<span class="w"> </span><span class="m">1024</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--zero_stage<span class="w"> </span><span class="m">3</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--bf16<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--actor_learning_rate<span class="w"> </span>5e-7<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--critic_learning_rate<span class="w"> </span>9e-6<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--init_kl_coef<span class="w"> </span><span class="m">0</span>.01<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--adam_offload<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--flash_attn<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--gradient_checkpointing<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--packing_samples<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--colocate_critic_reward<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--colocate_actor_ref<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--vllm_num_engines<span class="w"> </span><span class="m">1</span><span class="w"> </span>--vllm_tensor_parallel_size<span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--prompt_data<span class="w"> </span>./data/prompts.jsonl
+</code></pre></div>
+
+<h2 class="section" id="_3"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>代码：<a href="https://github.com/OpenRLHF/OpenRLHF/blob/main/openrlhf/trainer/ppo_trainer.py"><code>openrlhf/trainer/ppo_trainer.py</code></a></li>
+<li>代码：<a href="https://github.com/OpenRLHF/OpenRLHF/blob/main/openrlhf/trainer/ppo_utils/experience_maker.py"><code>openrlhf/trainer/ppo_utils/experience_maker.py</code></a></li>
+<li>代码：<a href="https://github.com/OpenRLHF/OpenRLHF/blob/main/openrlhf/trainer/ray/vllm_engine.py"><code>openrlhf/trainer/ray/vllm_engine.py</code></a></li>
+<li>论文：Hu et al., <em>OpenRLHF: An Easy-to-use, Scalable and High-performance RLHF Framework</em>, 2024</li>
+<li>文档：<a href="https://github.com/OpenRLHF/OpenRLHF/blob/main/README.md">OpenRLHF README</a></li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html"><div class="direction">← 上一节</div><div class="title">5.3 代码剖析：TRL PPOTrainer</div></a>
+<a class="next" href="../../docs/06-dpo/01-dpo-derivation.html"><div class="direction">下一节 →</div><div class="title">6.1 DPO 推导</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

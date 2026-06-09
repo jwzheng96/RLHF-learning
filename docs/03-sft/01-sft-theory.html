@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3.1 SFT 的目标与损失 · 第 3 章 SFT · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li class="current"><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">三阶段范式</a>
+  <span class="sep">›</span>
+  第 3 章 SFT
+  <span class="sep">›</span>
+  SFT 的目标与损失
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 3.1</div>
+  <h1>3.1 SFT 的目标与损失</h1>
+  <div class="meta"><span>第 3 章 SFT · 三阶段范式</span></div>
+</div>
+
+<p>SFT（Supervised Fine-Tuning，监督微调）是 RLHF 三阶段的第一步，也是后面 RM / PPO / DPO 的「<strong>起点</strong>」。SFT 没做好，后面全白搭。</p>
+<h2 class="section" id="pretrain"><span class="secnum">§</span>损失函数（与 Pretrain 唯一的差别）</h2>
+<p>SFT 仍然是自回归 cross-entropy，但只在 <strong>assistant response</strong> 部分计算 loss。</p>
+<p>设一条样本是一段对话 $x$（包含 system + user 的 prompt）与 response $y = (y_1, \dots, y_T)$。SFT loss：</p>
+<p>$$
+\mathcal{L}_{\text{SFT}}(\theta) = -\frac{1}{|y|} \sum_{t=1}^{|y|} \log \pi_\theta(y_t \mid x, y_{&lt;t})
+$$</p>
+<p>注意分母——这就是 <strong>token-level 平均</strong> 还是 <strong>sample-level 平均</strong> 的差别。两者训出的模型行为有微妙差异：</p>
+<ul>
+<li><strong>Token-level 平均</strong>（除以 token 数）：每个 token 等权。短回答与长回答 token 数不同，长回答自然权重大。</li>
+<li><strong>Sample-level 平均</strong>（每条样本归一化后再平均）：每条样本等权，避免长回答主导梯度。</li>
+</ul>
+<p>TRL <code>SFTTrainer</code> 默认是 token-level（HF Trainer 标准做法）；OpenRLHF 在 SFT trainer 中提供 <code>sft_loss_type="sample"</code> 选项。</p>
+<div class="callout tip"><span class="label">工业实践</span><p>如果你的训练集长度方差很大（如代码 + 短问答混训），<strong>强烈建议</strong> 用 sample-level，否则代码样本会把短问答的 loss 压成噪声。</p>
+</div>
+<h2 class="section" id="loss-masking"><span class="secnum">§</span>三种 loss masking 形态</h2>
+<div class="codehl"><pre><span></span><code>完整对话 = [SYS][USER1][AST1][USER2][AST2]
+                          ^^^^^       ^^^^^
+</code></pre></div>
+
+<p>不同实现对 mask 范围的处理方式：</p>
+<table>
+<thead>
+<tr>
+<th>形态</th>
+<th>mask 范围</th>
+<th>适用场景</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Completion only</td>
+<td>只算 last AST 的 token</td>
+<td>单轮指令微调</td>
+</tr>
+<tr>
+<td>Multi-turn</td>
+<td>算所有 AST 的 token</td>
+<td>多轮对话微调（最常见）</td>
+</tr>
+<tr>
+<td>Full sequence</td>
+<td>算所有 token</td>
+<td>想顺便强化 prompt 模板的格式</td>
+</tr>
+</tbody>
+</table>
+<p>代码层面，HuggingFace 的标准做法是用 <code>labels = input_ids.clone()</code>，然后把不想算 loss 的位置改成 <code>-100</code>：</p>
+<div class="codehl"><pre><span></span><code><span class="n">labels</span> <span class="o">=</span> <span class="n">input_ids</span><span class="o">.</span><span class="n">clone</span><span class="p">()</span>
+<span class="c1"># 找到 assistant 之外的 token 区间，置为 -100</span>
+<span class="k">for</span> <span class="n">span</span> <span class="ow">in</span> <span class="n">non_assistant_spans</span><span class="p">:</span>
+    <span class="n">labels</span><span class="p">[</span><span class="n">span</span><span class="o">.</span><span class="n">start</span><span class="p">:</span><span class="n">span</span><span class="o">.</span><span class="n">end</span><span class="p">]</span> <span class="o">=</span> <span class="o">-</span><span class="mi">100</span>
+</code></pre></div>
+
+<p><code>CrossEntropyLoss</code> 内部 <code>ignore_index=-100</code>，自动忽略。</p>
+<p>详细实现见 TRL <code>trl/trainer/utils.py:DataCollatorForCompletionOnlyLM</code>：</p>
+<div class="codehl"><pre><span></span><code><span class="c1"># 简化版</span>
+<span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">examples</span><span class="p">):</span>
+    <span class="n">batch</span> <span class="o">=</span> <span class="nb">super</span><span class="p">()</span><span class="o">.</span><span class="fm">__call__</span><span class="p">(</span><span class="n">examples</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">example</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">examples</span><span class="p">):</span>
+        <span class="c1"># 找到 response template 在 input_ids 中的位置</span>
+        <span class="n">response_start</span> <span class="o">=</span> <span class="n">find_subsequence</span><span class="p">(</span><span class="n">batch</span><span class="p">[</span><span class="s2">&quot;input_ids&quot;</span><span class="p">][</span><span class="n">i</span><span class="p">],</span> <span class="n">response_template_ids</span><span class="p">)</span>
+        <span class="c1"># response_start 之前的 label 全部置 -100</span>
+        <span class="n">batch</span><span class="p">[</span><span class="s2">&quot;labels&quot;</span><span class="p">][</span><span class="n">i</span><span class="p">,</span> <span class="p">:</span><span class="n">response_start</span><span class="p">]</span> <span class="o">=</span> <span class="o">-</span><span class="mi">100</span>
+    <span class="k">return</span> <span class="n">batch</span>
+</code></pre></div>
+
+<h2 class="section" id="sft-lm-pretrain"><span class="secnum">§</span>SFT 与 LM Pretrain 的统一视角</h2>
+<p>可以把 SFT 看作"<strong>带 prompt-mask 的 Pretrain</strong>"。代码上几乎可以复用 Pretrain 的训练循环，只需更换 collator。</p>
+<p>这也是为什么 HuggingFace <code>Trainer</code> 一套代码同时支持 Pretrain / SFT / Continued Pretraining——它们的差异是数据层面的，不是优化层面的。</p>
+<h2 class="section" id="_1"><span class="secnum">§</span>超参经验值</h2>
+<table>
+<thead>
+<tr>
+<th>超参</th>
+<th>典型值</th>
+<th>说明</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Learning rate</td>
+<td>2e-5 ~ 5e-5（全参） / 1e-4 ~ 3e-4（LoRA）</td>
+<td>全参微调用很小的 LR</td>
+</tr>
+<tr>
+<td>Batch size (tokens)</td>
+<td>0.5M – 2M</td>
+<td>越大越稳，但收益递减</td>
+</tr>
+<tr>
+<td>Epoch</td>
+<td>2 – 3</td>
+<td>超过 3 通常过拟合</td>
+</tr>
+<tr>
+<td>LR schedule</td>
+<td>cosine, warmup 3%</td>
+<td>标准做法</td>
+</tr>
+<tr>
+<td>Weight decay</td>
+<td>0.0</td>
+<td>不要加 weight decay（会损害已学好的知识）</td>
+</tr>
+<tr>
+<td>Gradient clipping</td>
+<td>1.0</td>
+<td>防梯度爆炸</td>
+</tr>
+<tr>
+<td>Sequence length</td>
+<td>2048 – 8192</td>
+<td>视数据长度分布</td>
+</tr>
+<tr>
+<td>Packing</td>
+<td>强烈推荐开</td>
+<td>短样本拼接，提升 30-50% 吞吐</td>
+</tr>
+</tbody>
+</table>
+<div class="callout tip"><span class="label">工业实践</span><p>很多团队的"SFT 不收敛"，根因是 <strong>学习率太大</strong>。我们见过用 1e-4 训 8B 全参 SFT 的，loss 一直振荡——降到 5e-6 立刻平滑。LR scan 总是值得的。</p>
+</div>
+<h2 class="section" id="_2"><span class="secnum">§</span>三个最容易踩的坑</h2>
+<h3 id="1chat-template">坑 1：chat template 不匹配</h3>
+<p>base model 与 instruct model 用同一份数据训练，效果可能差 10+ 个百分点，因为前者的 tokenizer <strong>没有定义</strong> chat template，需要你手动设置：</p>
+<div class="codehl"><pre><span></span><code><span class="n">tokenizer</span><span class="o">.</span><span class="n">chat_template</span> <span class="o">=</span> <span class="s2">&quot;{</span><span class="si">% f</span><span class="s2">or m in messages %}...&quot;</span>
+</code></pre></div>
+
+<h3 id="2bos-eos">坑 2：BOS / EOS 漏加</h3>
+<p><code>tokenizer.encode(text)</code> 默认行为不同模型不一致——LLaMA 加 BOS 不加 EOS；Qwen 两个都不加；GPT-2 都不加。一致性靠 <code>tokenizer.apply_chat_template(..., add_generation_prompt=False)</code>，<strong>永远</strong> 用这个 API 而不是手拼字符串。</p>
+<h3 id="3packing-attention">坑 3：Packing 时 attention 串扰</h3>
+<p>把多条样本拼成一条 sample 提升吞吐，但如果不用 <strong>document-level attention mask</strong>，样本 A 会"看到"样本 B 的 token，造成隐性的数据污染。</p>
+<p>正确做法：用 <strong>flash-attn with variable length</strong> (<code>flash_attn_varlen_func</code>)，把每个样本的边界传进去。TRL <code>SFTTrainer</code> 2024 年起默认开启此选项（<code>packing=True</code> + <code>dataset_kwargs={"append_concat_token": True}</code>）。</p>
+<h2 class="section" id="sft-loop"><span class="secnum">§</span>一个最小可运行 SFT loop</h2>
+<p>去掉所有抽象，SFT 训练循环本质就是这 20 行：</p>
+<div class="codehl"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">torch.utils.data</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataLoader</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoModelForCausalLM</span><span class="p">,</span> <span class="n">AutoTokenizer</span><span class="p">,</span> <span class="n">get_cosine_schedule_with_warmup</span>
+
+<span class="n">model</span> <span class="o">=</span> <span class="n">AutoModelForCausalLM</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">&quot;Qwen/Qwen2.5-0.5B&quot;</span><span class="p">,</span> <span class="n">torch_dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span><span class="p">)</span>
+<span class="n">tok</span> <span class="o">=</span> <span class="n">AutoTokenizer</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">&quot;Qwen/Qwen2.5-0.5B&quot;</span><span class="p">)</span>
+<span class="n">model</span><span class="o">.</span><span class="n">cuda</span><span class="p">()</span>
+
+<span class="n">opt</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">optim</span><span class="o">.</span><span class="n">AdamW</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">parameters</span><span class="p">(),</span> <span class="n">lr</span><span class="o">=</span><span class="mf">2e-5</span><span class="p">)</span>
+<span class="n">sched</span> <span class="o">=</span> <span class="n">get_cosine_schedule_with_warmup</span><span class="p">(</span><span class="n">opt</span><span class="p">,</span> <span class="mi">100</span><span class="p">,</span> <span class="mi">10000</span><span class="p">)</span>
+<span class="n">loader</span> <span class="o">=</span> <span class="n">DataLoader</span><span class="p">(</span><span class="n">my_dataset</span><span class="p">,</span> <span class="n">batch_size</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">collate_fn</span><span class="o">=</span><span class="n">my_completion_only_collator</span><span class="p">)</span>
+
+<span class="n">model</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+<span class="k">for</span> <span class="n">step</span><span class="p">,</span> <span class="n">batch</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">loader</span><span class="p">):</span>
+    <span class="n">batch</span> <span class="o">=</span> <span class="p">{</span><span class="n">k</span><span class="p">:</span> <span class="n">v</span><span class="o">.</span><span class="n">cuda</span><span class="p">()</span> <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">batch</span><span class="o">.</span><span class="n">items</span><span class="p">()}</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="o">**</span><span class="n">batch</span><span class="p">)</span>            <span class="c1"># labels 已经在 batch 里, -100 mask 已应用</span>
+    <span class="n">loss</span> <span class="o">=</span> <span class="n">out</span><span class="o">.</span><span class="n">loss</span>
+    <span class="n">loss</span><span class="o">.</span><span class="n">backward</span><span class="p">()</span>
+    <span class="n">torch</span><span class="o">.</span><span class="n">nn</span><span class="o">.</span><span class="n">utils</span><span class="o">.</span><span class="n">clip_grad_norm_</span><span class="p">(</span><span class="n">model</span><span class="o">.</span><span class="n">parameters</span><span class="p">(),</span> <span class="mf">1.0</span><span class="p">)</span>
+    <span class="n">opt</span><span class="o">.</span><span class="n">step</span><span class="p">();</span> <span class="n">sched</span><span class="o">.</span><span class="n">step</span><span class="p">();</span> <span class="n">opt</span><span class="o">.</span><span class="n">zero_grad</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">step</span> <span class="o">%</span> <span class="mi">10</span> <span class="o">==</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;step </span><span class="si">{</span><span class="n">step</span><span class="si">}</span><span class="s2"> loss </span><span class="si">{</span><span class="n">loss</span><span class="o">.</span><span class="n">item</span><span class="p">()</span><span class="si">:</span><span class="s2">.4f</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">)</span>
+</code></pre></div>
+
+<p>完整、能跑、加上分布式的版本在 <a href="../../examples/minimal-sft/"><code>examples/minimal-sft/</code></a>。</p>
+<h2 class="section" id="0-1-step-by-step"><span class="secnum">§</span>从 0 到 1 的 step-by-step 操作</h2>
+<p>下面是把一份 <code>messages</code> 格式的 JSONL 训成 SFT 模型的最短路径，约 30 分钟可在单卡 24G 上跑完。</p>
+<p><strong>Step 1 · 数据准备</strong></p>
+<div class="codehl"><pre><span></span><code>huggingface-cli<span class="w"> </span>download<span class="w"> </span>HuggingFaceH4/ultrachat_200k<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--repo-type<span class="w"> </span>dataset<span class="w"> </span>--local-dir<span class="w"> </span>./data/ultrachat
+head<span class="w"> </span>-1<span class="w"> </span>./data/ultrachat/data/train_sft-00000-of-00003.parquet<span class="w"> </span><span class="p">|</span><span class="w"> </span>wc<span class="w"> </span>-c
+</code></pre></div>
+
+<p>数据集是 parquet，加载后每条记录有 <code>messages</code> 列：</p>
+<div class="codehl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_dataset</span>
+<span class="n">ds</span> <span class="o">=</span> <span class="n">load_dataset</span><span class="p">(</span><span class="s2">&quot;HuggingFaceH4/ultrachat_200k&quot;</span><span class="p">,</span> <span class="n">split</span><span class="o">=</span><span class="s2">&quot;train_sft&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">select</span><span class="p">(</span><span class="nb">range</span><span class="p">(</span><span class="mi">3000</span><span class="p">))</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">ds</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">&quot;messages&quot;</span><span class="p">][:</span><span class="mi">2</span><span class="p">])</span>
+<span class="c1"># [</span>
+<span class="c1">#   {&quot;role&quot;: &quot;user&quot;, &quot;content&quot;: &quot;Explain TCP three-way handshake.&quot;},</span>
+<span class="c1">#   {&quot;role&quot;: &quot;assistant&quot;, &quot;content&quot;: &quot;TCP uses three packets to establish a reliable ...&quot;}</span>
+<span class="c1"># ]</span>
+</code></pre></div>
+
+<p><strong>Step 2 · Tokenizer 渲染 chat template（必检）</strong></p>
+<div class="codehl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoTokenizer</span>
+<span class="n">tok</span> <span class="o">=</span> <span class="n">AutoTokenizer</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">&quot;Qwen/Qwen2.5-0.5B&quot;</span><span class="p">)</span>
+<span class="n">text</span> <span class="o">=</span> <span class="n">tok</span><span class="o">.</span><span class="n">apply_chat_template</span><span class="p">(</span><span class="n">ds</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">&quot;messages&quot;</span><span class="p">],</span> <span class="n">tokenize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">add_generation_prompt</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">text</span><span class="p">[:</span><span class="mi">200</span><span class="p">])</span>
+<span class="c1"># &lt;|im_start|&gt;system</span>
+<span class="c1"># You are a helpful assistant.&lt;|im_end|&gt;</span>
+<span class="c1"># &lt;|im_start|&gt;user</span>
+<span class="c1"># Explain TCP three-way handshake.&lt;|im_end|&gt;</span>
+<span class="c1"># &lt;|im_start|&gt;assistant</span>
+<span class="c1"># ...</span>
+</code></pre></div>
+
+<p>如果输出里看不到 <code>&lt;|im_start|&gt;</code> 而是纯文本，说明 base model 的 tokenizer 没有内置 chat template，需要手动注册。</p>
+<p><strong>Step 3 · 跑训练</strong></p>
+<div class="codehl"><pre><span></span><code>python<span class="w"> </span>examples/minimal-sft/train.py<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--model_name<span class="w"> </span>Qwen/Qwen2.5-0.5B<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--max_samples<span class="w"> </span><span class="m">3000</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--epochs<span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--batch_size<span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--grad_accum<span class="w"> </span><span class="m">8</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--lr<span class="w"> </span>2e-5<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--flash_attn
+</code></pre></div>
+
+<p>健康的训练日志大致如下：</p>
+<pre class="diagram">step  10  loss 2.4180  lr 3.6e-06   tok/s 9.8k
+step  20  loss 1.7321  lr 1.0e-05   tok/s 11.2k
+step  50  loss 1.1864  lr 1.9e-05   tok/s 11.6k
+step 100  loss 0.9742  lr 2.0e-05   tok/s 11.5k
+step 200  loss 0.8541  lr 1.9e-05   tok/s 11.4k
+step 400  loss 0.7833  lr 1.4e-05   tok/s 11.4k
+[end of epoch 2] saved → ./out-sft
+</pre>
+
+<p>判定标准：
+- 前 50 step loss 必须从 ~2.5 大幅下降到 ~1.5 以下，否则 LR / mask 出问题
+- 末尾 loss 收敛在 0.6–1.0 区间属于正常
+- tok/s 与 batch × seq_len × cards 成正比，远低于硬件理论值多半是 padding 浪费</p>
+<p><strong>Step 4 · 生成测试（眼检）</strong></p>
+<div class="codehl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoModelForCausalLM</span><span class="p">,</span> <span class="n">AutoTokenizer</span>
+<span class="n">tok</span> <span class="o">=</span> <span class="n">AutoTokenizer</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">&quot;./out-sft&quot;</span><span class="p">)</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">AutoModelForCausalLM</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">&quot;./out-sft&quot;</span><span class="p">,</span> <span class="n">torch_dtype</span><span class="o">=</span><span class="s2">&quot;bfloat16&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">cuda</span><span class="p">()</span>
+<span class="n">prompt</span> <span class="o">=</span> <span class="n">tok</span><span class="o">.</span><span class="n">apply_chat_template</span><span class="p">(</span>
+    <span class="p">[{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span> <span class="s2">&quot;user&quot;</span><span class="p">,</span> <span class="s2">&quot;content&quot;</span><span class="p">:</span> <span class="s2">&quot;用三句话解释 PPO 是什么。&quot;</span><span class="p">}],</span>
+    <span class="n">tokenize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">add_generation_prompt</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">ids</span> <span class="o">=</span> <span class="n">tok</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">return_tensors</span><span class="o">=</span><span class="s2">&quot;pt&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="s2">&quot;cuda&quot;</span><span class="p">)</span>
+<span class="n">out</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="o">**</span><span class="n">ids</span><span class="p">,</span> <span class="n">max_new_tokens</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span> <span class="n">do_sample</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">tok</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="n">ids</span><span class="o">.</span><span class="n">input_ids</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]:],</span> <span class="n">skip_special_tokens</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+</code></pre></div>
+
+<p>期望输出：完整的中文段落，3 句左右，能正确停止于 <code>&lt;|im_end|&gt;</code>。</p>
+<h2 class="section" id="sft"><span class="secnum">§</span>SFT 训练问题速查</h2>
+<p>下面是真实产线里反复出现的几类故障与对应处理：</p>
+<table>
+<thead>
+<tr>
+<th>症状</th>
+<th>可能根因</th>
+<th>处置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>loss 一直 &gt;5 不下降</td>
+<td>tokenizer 不匹配 / chat template 错</td>
+<td>打印一条 sample 的 input_ids 与 decode 结果对比</td>
+</tr>
+<tr>
+<td>loss 持续 NaN</td>
+<td>LR 太大 / 数据含坏字节 / FP16 溢出</td>
+<td>LR 降一档；切 BF16；过滤异常长度样本</td>
+</tr>
+<tr>
+<td>eval 上 loss 远大于 train</td>
+<td>验证集 chat template 与训练不一致</td>
+<td>统一用同一个 <code>apply_chat_template(add_generation_prompt=False)</code></td>
+</tr>
+<tr>
+<td>生成时模型不停</td>
+<td>EOS 没学到 / labels mask 把 EOS mask 掉了</td>
+<td>检查 collator：assistant 段末尾必须包含 <code>&lt;|im_end|&gt;</code> 且 label 不是 -100</td>
+</tr>
+<tr>
+<td>生成时 "echo" 用户提问</td>
+<td>response 段起始位置找错，整段都 mask 了</td>
+<td>用 <code>(labels != -100).sum()</code> 抽样验证</td>
+</tr>
+<tr>
+<td>多轮训练后第一轮答案变差</td>
+<td>多轮样本的早期 assistant 段被 mask 掉了</td>
+<td>改用支持多轮的 collator（每段 assistant 都 unmask）</td>
+</tr>
+<tr>
+<td>OOM 偶发</td>
+<td>长尾样本超出 max_length</td>
+<td>数据预处理 strict truncate + 99 分位长度 + 安全余量</td>
+</tr>
+</tbody>
+</table>
+<h2 class="section" id="_3"><span class="secnum">§</span>一个真实回归案例</h2>
+<p>某团队用 LLaMA-3-8B + UltraChat 训了一版 SFT，离线 eval 一切正常，上线后用户大量反馈"答完就接着替我提问"。</p>
+<p>排查过程：</p>
+<ol>
+<li>检查模型生成：果然 assistant 段末尾接了 <code>&lt;|start_header_id|&gt;user&lt;|end_header_id|&gt;...</code></li>
+<li>看 collator：response template 配置成了 <code>"&lt;|start_header_id|&gt;assistant&lt;|end_header_id|&gt;"</code>，但训练数据里 <code>apply_chat_template</code> 实际渲染出来的字符串首尾还多了 <code>\n\n</code></li>
+<li>由于子串匹配没找到，<code>labels[i, :response_start]</code> 永远没有被 mask</li>
+<li>整段对话（含用户提问部分）都进了 loss → 模型把"接下来还会有用户提问"学了进来</li>
+</ol>
+<p>修复：用 tokenizer.encode 出来的 token 序列匹配，不要硬编码字符串。<strong>教训</strong>：永远在第一个 batch 上 print labels mask，确认非 <code>-100</code> 数量在合理范围。</p>
+<h2 class="section" id="_4"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>论文：Chung et al., <em>Scaling Instruction-Finetuned Language Models</em>, 2022（FLAN-T5）</li>
+<li>论文：Zhou et al., <em>LIMA: Less Is More for Alignment</em>, 2023（数据质量胜过数量）</li>
+<li>代码：<code>trl/trainer/sft_trainer.py</code>（下一节深入剖析）</li>
+<li>代码：<code>trl/trainer/utils.py:DataCollatorForCompletionOnlyLM</code></li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/02-foundations/03-pytorch-distributed.html"><div class="direction">← 上一节</div><div class="title">2.3 分布式训练与显存模型</div></a>
+<a class="next" href="../../docs/03-sft/02-data-prep.html"><div class="direction">下一节 →</div><div class="title">3.2 指令数据的构造与清洗</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

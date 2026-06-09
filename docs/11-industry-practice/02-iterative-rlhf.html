@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>11.2 迭代 RLHF（Iterative DPO / Online RLHF） · 第 11 章 工业实践 · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li class="current"><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">评估与工业实践</a>
+  <span class="sep">›</span>
+  第 11 章 工业实践
+  <span class="sep">›</span>
+  迭代 RLHF（Iterative DPO / Online RLHF）
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 11.2</div>
+  <h1>11.2 迭代 RLHF（Iterative DPO / Online RLHF）</h1>
+  <div class="meta"><span>第 11 章 工业实践 · 评估与工业实践</span></div>
+</div>
+
+<p>「<strong>RLHF 一次训完</strong>」是论文 setting。<strong>真实产线是连续迭代</strong>。下面是 iterative DPO / online RLHF 的设计模式。</p>
+<h2 class="section" id="_1"><span class="secnum">§</span>为什么需要迭代</h2>
+<p>DPO 是 <strong>off-policy</strong>——数据固定，policy 越训越偏离数据分布，<strong>reference 模型的偏好不一定反映 policy 当下的失败模式</strong>。</p>
+<p>类似地，PPO 的 RM 在 SFT 分布上训，policy 训远了 RM 也不可靠（reward hacking 根源）。</p>
+<p><strong>Iterative RLHF</strong> 的核心思想：</p>
+<div class="codehl"><pre><span></span><code>while not converged:
+    1. 用当前 policy 采样新 response
+    2. 标注新偏好对
+    3. （可选）更新 RM
+    4. 用新数据训 policy 一轮
+    5. 评估，如果改进则推广为新 policy
+</code></pre></div>
+
+<p>每轮的偏好数据都覆盖 policy 当前分布，避免 distribution shift。</p>
+<h2 class="section" id="iterative-dpo"><span class="secnum">§</span>Iterative DPO（最常见）</h2>
+<p>最简单的迭代版 DPO：</p>
+<pre class="diagram">Round 0: policy_0 = SFT model
+         pref_data_0 = 静态偏好集（如 UltraFeedback）
+         policy_1 = DPO(policy_0, pref_data_0)
+
+Round 1: 用 policy_1 在 prompt pool 采 K 个 response 每 prompt
+         用 judge (人或 LLM) 标偏好 → pref_data_1
+         policy_2 = DPO(policy_1, pref_data_1)    # ref 是 policy_1
+
+Round 2: 同上，policy_3 = DPO(policy_2, pref_data_2)
+
+...
+</pre>
+
+<p><strong>关键设计点</strong>：
+- 每轮 reference 用上一轮 policy，不用最初的 SFT
+- 每轮采样温度要够高，保证 diversity
+- 每轮数据量可以小（5k-50k 已够），重要的是 on-policy</p>
+<h2 class="section" id="_2"><span class="secnum">§</span>论文实证</h2>
+<ul>
+<li><strong>Xu et al., 2024 (Snorkel AI)</strong>：iterative DPO 3 轮在 AlpacaEval 上提升 13 个点（vs single-shot DPO）</li>
+<li><strong>Yuan et al., 2024 (Self-Rewarding LM)</strong>：同样 iterative 思想，让模型自给反馈</li>
+<li><strong>Tülu-3</strong>：用 iterative DPO + on-policy 数据作为主要 alignment 路径</li>
+</ul>
+<h2 class="section" id="iterative-dpo-loop"><span class="secnum">§</span>一份伪代码：iterative-dpo loop</h2>
+<div class="codehl"><pre><span></span><code><span class="n">policy</span> <span class="o">=</span> <span class="n">load_sft_model</span><span class="p">()</span>
+<span class="n">ref</span> <span class="o">=</span> <span class="n">copy</span><span class="p">(</span><span class="n">policy</span><span class="p">)</span>
+<span class="n">prompt_pool</span> <span class="o">=</span> <span class="n">load_prompts</span><span class="p">()</span>
+
+<span class="k">for</span> <span class="n">round_idx</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">NUM_ROUNDS</span><span class="p">):</span>
+    <span class="c1"># 1. Generate samples</span>
+    <span class="n">samples</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">prompt</span> <span class="ow">in</span> <span class="n">sample</span><span class="p">(</span><span class="n">prompt_pool</span><span class="p">,</span> <span class="n">N_PROMPTS</span><span class="p">):</span>
+        <span class="n">responses</span> <span class="o">=</span> <span class="p">[</span><span class="n">policy</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">temperature</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">K</span><span class="p">)]</span>
+        <span class="n">samples</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">&quot;prompt&quot;</span><span class="p">:</span> <span class="n">prompt</span><span class="p">,</span> <span class="s2">&quot;responses&quot;</span><span class="p">:</span> <span class="n">responses</span><span class="p">})</span>
+
+    <span class="c1"># 2. Label preferences</span>
+    <span class="n">pref_data</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">s</span> <span class="ow">in</span> <span class="n">samples</span><span class="p">:</span>
+        <span class="n">chosen</span><span class="p">,</span> <span class="n">rejected</span> <span class="o">=</span> <span class="n">judge</span><span class="o">.</span><span class="n">pick_best_worst</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="s2">&quot;prompt&quot;</span><span class="p">],</span> <span class="n">s</span><span class="p">[</span><span class="s2">&quot;responses&quot;</span><span class="p">])</span>
+        <span class="n">pref_data</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">&quot;prompt&quot;</span><span class="p">:</span> <span class="n">s</span><span class="p">[</span><span class="s2">&quot;prompt&quot;</span><span class="p">],</span> <span class="s2">&quot;chosen&quot;</span><span class="p">:</span> <span class="n">chosen</span><span class="p">,</span> <span class="s2">&quot;rejected&quot;</span><span class="p">:</span> <span class="n">rejected</span><span class="p">})</span>
+
+    <span class="c1"># 3. Train one round of DPO</span>
+    <span class="n">new_policy</span> <span class="o">=</span> <span class="n">dpo_train</span><span class="p">(</span><span class="n">policy</span><span class="p">,</span> <span class="n">ref</span><span class="o">=</span><span class="n">ref</span><span class="p">,</span> <span class="n">pref_data</span><span class="o">=</span><span class="n">pref_data</span><span class="p">,</span> <span class="n">epochs</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
+
+    <span class="c1"># 4. Eval</span>
+    <span class="k">if</span> <span class="n">eval_score</span><span class="p">(</span><span class="n">new_policy</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">eval_score</span><span class="p">(</span><span class="n">policy</span><span class="p">)</span> <span class="o">+</span> <span class="n">MIN_IMPROVEMENT</span><span class="p">:</span>
+        <span class="n">policy</span> <span class="o">=</span> <span class="n">new_policy</span>
+        <span class="n">ref</span> <span class="o">=</span> <span class="n">copy</span><span class="p">(</span><span class="n">policy</span><span class="p">)</span>   <span class="c1"># 关键：reference 跟上 policy</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">break</span>   <span class="c1"># 收敛</span>
+</code></pre></div>
+
+<p>注意 <strong>reference 是否每轮更新</strong> 这一选项：
+- <strong>每轮更新</strong>：训练更稳定，但容易"温水煮青蛙"——一直微调离初始 SFT 越来越远
+- <strong>保持原 SFT</strong>：保持锚点，避免远飘，但后期 KL 太大训不动</p>
+<p>Tülu-3 用 <strong>每轮更新</strong>；早期 Snorkel 论文用 <strong>保持原 SFT</strong>。可以混用：每 5 轮更新一次 reference。</p>
+<h2 class="section" id="online-dpo"><span class="secnum">§</span>Online DPO</h2>
+<p><strong>Online DPO</strong> 是 iterative 的极限版——每个 batch 都 rollout + label + update：</p>
+<div class="codehl"><pre><span></span><code><span class="k">for</span> <span class="n">batch</span> <span class="ow">in</span> <span class="n">dataloader</span><span class="p">:</span>
+    <span class="c1"># 同一个 step：</span>
+    <span class="n">prompts</span> <span class="o">=</span> <span class="n">batch</span><span class="p">[</span><span class="s2">&quot;prompt&quot;</span><span class="p">]</span>
+
+    <span class="c1"># 在线生成</span>
+    <span class="n">responses_a</span> <span class="o">=</span> <span class="n">policy</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="n">prompts</span><span class="p">,</span> <span class="n">temp</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>
+    <span class="n">responses_b</span> <span class="o">=</span> <span class="n">policy</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="n">prompts</span><span class="p">,</span> <span class="n">temp</span><span class="o">=</span><span class="mf">1.0</span><span class="p">)</span>   <span class="c1"># 或不同 temp</span>
+
+    <span class="c1"># 在线 judge（用一个固定 LLM judge / reward model）</span>
+    <span class="n">pref</span> <span class="o">=</span> <span class="n">judge</span><span class="o">.</span><span class="n">compare</span><span class="p">(</span><span class="n">prompts</span><span class="p">,</span> <span class="n">responses_a</span><span class="p">,</span> <span class="n">responses_b</span><span class="p">)</span>
+    <span class="n">chosen</span><span class="p">,</span> <span class="n">rejected</span> <span class="o">=</span> <span class="n">sort_by_pref</span><span class="p">(</span><span class="n">responses_a</span><span class="p">,</span> <span class="n">responses_b</span><span class="p">,</span> <span class="n">pref</span><span class="p">)</span>
+
+    <span class="c1"># DPO update</span>
+    <span class="n">loss</span> <span class="o">=</span> <span class="n">dpo_loss</span><span class="p">(</span><span class="n">policy</span><span class="p">,</span> <span class="n">ref</span><span class="p">,</span> <span class="n">prompts</span><span class="p">,</span> <span class="n">chosen</span><span class="p">,</span> <span class="n">rejected</span><span class="p">)</span>
+    <span class="n">loss</span><span class="o">.</span><span class="n">backward</span><span class="p">()</span>
+    <span class="n">optimizer</span><span class="o">.</span><span class="n">step</span><span class="p">()</span>
+</code></pre></div>
+
+<p>特点：
+- 完全 on-policy（每 step 数据都是当前 policy 的）
+- 不再需要静态偏好数据集
+- 但每 step 都要 generate + judge → <strong>慢，需要 vLLM + judge 服务</strong></p>
+<p>TRL 0.10+ 提供 <code>OnlineDPOTrainer</code>：</p>
+<pre class="diagram">from trl import OnlineDPOTrainer, OnlineDPOConfig
+trainer = OnlineDPOTrainer(
+    model=policy,
+    ref_model=ref,
+    judge=my_judge,        # 接口：judge(prompts, completions) → 偏好结果
+    args=config,
+    train_dataset=prompts_only_ds,
+    processing_class=tok,
+)
+</pre>
+
+<h2 class="section" id="iterative-sft-dpotulu-3"><span class="secnum">§</span>Iterative SFT + DPO（Tülu-3 路线）</h2>
+<p>最实用的产线模式 = <strong>不只是 DPO 迭代，连 SFT 数据也迭代</strong>：</p>
+<pre class="diagram">Round 0:
+  SFT_data_0 → policy_sft_0
+  pref_data_0 → policy_dpo_0
+
+Round 1:
+  收集 policy_dpo_0 的失败案例 (hard prompts) → 让强模型给标准答案 → 加进 SFT_data
+  SFT_data_1 → policy_sft_1   (从 base 重新 SFT)
+  收集 policy_dpo_0 上偏好对 → pref_data_1
+  policy_dpo_1 = DPO(policy_sft_1, pref_data_0 + pref_data_1)
+
+Round 2: ...
+</pre>
+
+<p>逻辑：DPO 阶段发现的失败模式，<strong>回流到 SFT 阶段修补</strong>，再 DPO 更深一层对齐。</p>
+<div class="callout tip"><span class="label">工业实践</span><p>Tülu-3 跑了 8 轮迭代，从 LLaMA-3-8B 出发，最终在多个 benchmark 接近 LLaMA-3.1-Instruct。这是迄今最详细公开的 iterative recipe。</p>
+</div>
+<h2 class="section" id="prompt"><span class="secnum">§</span>数据策略：每轮要什么样的 prompt</h2>
+<p>不要每轮重复同一批 prompt，应当：</p>
+<table>
+<thead>
+<tr>
+<th>Round</th>
+<th>Prompt 来源</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>公开通用数据集（覆盖广）</td>
+</tr>
+<tr>
+<td>1</td>
+<td>上一轮 policy 失败案例（hard examples）</td>
+</tr>
+<tr>
+<td>2</td>
+<td>真实用户 log（贴近实际）</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Red-team 数据（安全 + 边界）</td>
+</tr>
+<tr>
+<td>4</td>
+<td>新 domain 数据（按业务需求）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Rejection Sampling 数据</strong>也是迭代利器——用当前 policy 采样 K 个，用 RM 选最优作为新 SFT 数据。LLaMA-2 论文里 RS 与 PPO 各贡献 ~50%。</p>
+<h2 class="section" id="reward-model"><span class="secnum">§</span>Reward Model 的迭代</h2>
+<p>如果用 PPO 路径，RM 也要迭代——否则就是 distribution shift 死循环：</p>
+<pre class="diagram">RM_0 训于 SFT 分布的偏好对
+PPO_0 用 RM_0 训 → policy_ppo_0 (分布偏离 SFT)
+RM_1 加入 policy_ppo_0 上新标注的偏好对
+PPO_1 用 RM_1 训 → ...
+</pre>
+
+<p>Tülu-3 / LLaMA-2 都明确这样做。</p>
+<h2 class="section" id="_3"><span class="secnum">§</span>监控：怎么知道收敛</h2>
+<p>每轮训完，跑以下检查：</p>
+<ol>
+<li><strong>MT-Bench / Arena-Hard 是否上涨</strong>（&gt; 上轮 + 0.2）</li>
+<li><strong>KL(new_policy || SFT_original) 是否仍可控</strong>（&lt; 100）</li>
+<li><strong>能力指标是否退化</strong>（MMLU / GSM8K 跌幅 &lt; 3%）</li>
+<li><strong>安全指标是否退化</strong>（XSTest 拒答率 &lt; 20%）</li>
+</ol>
+<p>任何一项不满足 → 该轮回退，调整数据 / 超参再来。</p>
+<h2 class="section" id="_4"><span class="secnum">§</span>何时停止</h2>
+<p>迭代不是越多越好。停止信号：</p>
+<ul>
+<li>连续 2 轮 eval 改进 &lt; 0.1</li>
+<li>出现 reward hacking 苗头（length 暴涨等）</li>
+<li>能力倒退超过阈值</li>
+<li>数据收集成本不再合理</li>
+</ul>
+<p>实际工业 5-10 轮通常就到收益拐点。</p>
+<h2 class="section" id="collapse"><span class="secnum">§</span>一个常见陷阱：自训练循环 collapse</h2>
+<p>如果 judge 是 policy 自己（self-rewarding），迭代多轮后 policy 学会<strong>自我恭维</strong>——给自己的输出打高分，但实际质量没变好。</p>
+<p><strong>避免方法</strong>：
+- judge 至少有部分外部信号（人工 / 外部强模型）
+- 每轮加外部 benchmark 评测，作 sanity check
+- 不要把 self-judge 的分作为唯一 reward signal</p>
+<h2 class="section" id="active-learning"><span class="secnum">§</span>与 Active Learning 的接口</h2>
+<p>迭代 RLHF 与 active learning 思想契合——选<strong>最有信息量</strong>的 prompt 去标：</p>
+<div class="codehl"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">select_prompts_for_round</span><span class="p">(</span><span class="n">prompts</span><span class="p">,</span> <span class="n">policy</span><span class="p">,</span> <span class="n">rm</span><span class="p">,</span> <span class="n">k</span><span class="p">):</span>
+    <span class="c1"># 用 K 次 sample + RM 估计 uncertainty</span>
+    <span class="n">scores</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">prompt</span> <span class="ow">in</span> <span class="n">prompts</span><span class="p">:</span>
+        <span class="n">responses</span> <span class="o">=</span> <span class="p">[</span><span class="n">policy</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="n">prompt</span><span class="p">)</span> <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">K</span><span class="p">)]</span>
+        <span class="n">rm_scores</span> <span class="o">=</span> <span class="p">[</span><span class="n">rm</span><span class="o">.</span><span class="n">score</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">r</span><span class="p">)</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">responses</span><span class="p">]</span>
+        <span class="n">uncertainty</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">std</span><span class="p">(</span><span class="n">rm_scores</span><span class="p">)</span>
+        <span class="n">scores</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="n">prompt</span><span class="p">,</span> <span class="n">uncertainty</span><span class="p">))</span>
+    <span class="c1"># 选 uncertainty 最高的 k 个</span>
+    <span class="n">scores</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">key</span><span class="o">=</span><span class="k">lambda</span> <span class="n">x</span><span class="p">:</span> <span class="o">-</span><span class="n">x</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+    <span class="k">return</span> <span class="p">[</span><span class="n">p</span> <span class="k">for</span> <span class="n">p</span><span class="p">,</span> <span class="n">_</span> <span class="ow">in</span> <span class="n">scores</span><span class="p">[:</span><span class="n">k</span><span class="p">]]</span>
+</code></pre></div>
+
+<p>每轮挑当前 policy 最不确定的 prompt 标注——比随机挑效率高 2-5x。</p>
+<h2 class="section" id="_5"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>论文：Xu et al., <em>Some things are more CRINGE than others: Iterative Preference Optimization</em>, 2023</li>
+<li>论文：Yuan et al., <em>Self-Rewarding Language Models</em>, 2024</li>
+<li>论文：Lambert et al., <em>Tülu 3</em>, 2024（最详细 iterative 公开 recipe）</li>
+<li>论文：Dong et al., <em>Self-Play Fine-Tuning</em>, 2024</li>
+<li>代码：<a href="https://github.com/huggingface/trl/blob/main/trl/trainer/online_dpo_trainer.py"><code>trl/trainer/online_dpo_trainer.py</code></a></li>
+<li>博客：HuggingFace, <em>Online DPO with TRL</em></li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/11-industry-practice/01-data-pipeline.html"><div class="direction">← 上一节</div><div class="title">11.1 偏好数据流水线设计</div></a>
+<a class="next" href="../../docs/11-industry-practice/03-case-studies.html"><div class="direction">下一节 →</div><div class="title">11.3 案例研究：LLaMA-2 / Tülu-3 / DeepSeek</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

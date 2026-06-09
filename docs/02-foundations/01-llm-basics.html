@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.1 LLM 训练范式速通（Pretrain / SFT / Alignment） · 第 2 章 基础回顾 · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li class="current"><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">引言与基础</a>
+  <span class="sep">›</span>
+  第 2 章 基础回顾
+  <span class="sep">›</span>
+  LLM 训练范式速通（Pretrain / SFT / Alignment）
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 2.1</div>
+  <h1>2.1 LLM 训练范式速通（Pretrain / SFT / Alignment）</h1>
+  <div class="meta"><span>第 2 章 基础回顾 · 引言与基础</span></div>
+</div>
+
+<p>LLM 训练三阶段：Pretrain → SFT → Alignment。RLHF 只是 Alignment 阶段的一类方法，与前两阶段的目标和负责的能力完全不同。</p>
+<h2 class="section" id="1pretrain"><span class="secnum">§</span>阶段 1：Pretrain（预训练）</h2>
+<p><strong>目标函数</strong>：next token prediction（也叫 causal language modeling）。</p>
+<p>$$
+\mathcal{L}_{\text{pretrain}}(\theta)
+= -\mathbb{E}_{x \sim \mathcal{D}_{\text{pt}}}
+\left[
+  \sum_{t=1}^{T}
+  \log \pi_\theta\!\left(x_t \mid x_{1:t-1}\right)
+\right]
+$$</p>
+<p>其中 $x=(x_1,\dots,x_T)$ 是一段 token 序列，$x_{1:t-1}$ 表示当前位置之前的所有 token。实现里通常按 token 数取平均：</p>
+<p>$$
+\mathcal{L}_{\text{pretrain}}(\theta)
+= -\frac{1}{\sum_{i=1}^{N} T_i}
+\sum_{i=1}^{N}
+\sum_{t=1}^{T_i}
+\log \pi_\theta\!\left(x_t^{(i)} \mid x_{1:t-1}^{(i)}\right)
+$$</p>
+<p><strong>数据</strong>：互联网爬取 + 书籍 + 代码 + 多语言混合，量级 1–15T tokens（2025 年水平）。</p>
+<p><strong>关键工程量</strong>：</p>
+<ul>
+<li>数据去重、质量过滤、毒性过滤</li>
+<li>Tokenizer 设计（BPE / SentencePiece）</li>
+<li>3D 并行（DP × TP × PP），梯度 checkpoint</li>
+<li>混合精度（BF16）+ 优化器状态分片（ZeRO）</li>
+</ul>
+<p><strong>产物</strong>：base model（如 <code>Llama-3.1-8B</code>, <code>Qwen2.5-0.5B</code>），它会"接龙"但<strong>不会听指令</strong>。输入 "Translate to French: Hello"，它可能续写更多英语句子，而不是输出法语翻译。</p>
+<h2 class="section" id="2sft"><span class="secnum">§</span>阶段 2：SFT（监督微调）</h2>
+<p><strong>目标函数</strong>：仍然是 cross-entropy，但只在 response 部分算 loss。</p>
+<p>$$
+\mathcal{L}_{\text{SFT}}(\theta)
+= -\mathbb{E}_{(x,y) \sim \mathcal{D}_{\text{sft}}}
+\left[
+  \sum_{t=1}^{|y|}
+  \log \pi_\theta\!\left(y_t \mid x, y_{1:t-1}\right)
+\right]
+$$</p>
+<p>写成 chat template 后的单序列形式，就是给每个 token 加一个 mask：</p>
+<p>$$
+\mathcal{L}_{\text{SFT}}(\theta)
+= -\sum_{t=1}^{T}
+m_t \log \pi_\theta\!\left(z_t \mid z_{1:t-1}\right),
+\qquad
+m_t =
+\begin{cases}
+1, &amp; z_t \in \text{assistant response}, \\
+0, &amp; z_t \in \text{system/user prompt}.
+\end{cases}
+$$</p>
+<p><strong>数据</strong>：人工编写或精筛的指令-回答对，量级 1w – 100w 条。代表数据集：</p>
+<ul>
+<li><code>OpenAssistant/oasst1</code></li>
+<li><code>HuggingFaceH4/ultrachat_200k</code></li>
+<li><code>meta-math/MetaMathQA</code>（数学）</li>
+<li><code>bigcode/the-stack</code>（代码）</li>
+</ul>
+<p><strong>关键设计点</strong>：</p>
+<ul>
+<li><strong>Chat template</strong>：把多轮对话拼成单一 token 序列，区分 system / user / assistant 角色。</li>
+<li><strong>Loss masking</strong>：user 部分不计入 loss，只算 assistant 输出。</li>
+<li><strong>Packing</strong>：把多条短样本拼到一条 sample 里以减少 padding 浪费（详见第 3.3 节）。</li>
+</ul>
+<p><strong>产物</strong>：SFT model（如 <code>Llama-3.1-8B-Instruct</code>），能跟随指令但风格、安全性、有用性都还不稳定。</p>
+<h2 class="section" id="3alignment"><span class="secnum">§</span>阶段 3：Alignment（对齐）</h2>
+<p><strong>目标</strong>：让模型输出<strong>更符合人类偏好</strong>——更有用（Helpful）、更诚实（Honest）、更无害（Harmless），俗称 HHH。</p>
+<p><strong>方法谱系</strong>：</p>
+<pre class="mermaid">flowchart TB
+    A[&quot;Alignment&quot;] --&gt; B[&quot;Preference-based&lt;br/&gt;人类 / AI 偏好&quot;]
+    A --&gt; C[&quot;Verifiable-reward&lt;br/&gt;代码 / 数学可验证&quot;]
+    B --&gt; B1[&quot;PPO&quot;]
+    B --&gt; B2[&quot;DPO / KTO / SimPO / ORPO ...&quot;]
+    C --&gt; C1[&quot;RLVR (GRPO)&quot;]
+    C --&gt; C2[&quot;Process RM&quot;]
+    classDef m fill:#f3f1e8,stroke:#8b1538,stroke-width:1px,color:#2a2723
+    class A,B,C,B1,B2,C1,C2 m
+</pre>
+<p>3-7 章覆盖左边所有分支，第 7 章 GRPO + 第 11 章 RLVR 触及右边。</p>
+<p>偏好型 RLHF 通常先训练 reward model。对一条 prompt $x$，人类偏好的回答记为 $y_w$，较差回答记为 $y_l$，Bradley-Terry 损失为：</p>
+<p>$$
+\mathcal{L}_{\text{RM}}(\phi)
+= -\mathbb{E}_{(x,y_w,y_l) \sim \mathcal{D}_{\text{pref}}}
+\left[
+  \log \sigma\!\left(
+    r_\phi(x,y_w) - r_\phi(x,y_l)
+  \right)
+\right]
+$$</p>
+<p>PPO 类 RLHF 再用 reward model 分数优化 policy，同时用 reference model 做 KL 约束：</p>
+<p>$$
+\max_\theta\;
+\mathbb{E}_{x \sim \mathcal{D},\; y \sim \pi_\theta(\cdot \mid x)}
+\left[
+  r_\phi(x,y)
+  - \beta
+  \sum_{t=1}^{|y|}
+  \log
+  \frac{
+    \pi_\theta\!\left(y_t \mid x, y_{1:t-1}\right)
+  }{
+    \pi_{\text{ref}}\!\left(y_t \mid x, y_{1:t-1}\right)
+  }
+\right]
+$$</p>
+<p>DPO 则绕过显式 reward model，直接在偏好对上优化 policy 与 reference 的相对 log-prob 差：</p>
+<p>$$
+\mathcal{L}_{\text{DPO}}(\theta)
+= -\mathbb{E}_{(x,y_w,y_l) \sim \mathcal{D}_{\text{pref}}}
+\left[
+  \log \sigma\!\left(
+    \beta
+    \left[
+      \log \frac{\pi_\theta(y_w \mid x)}{\pi_{\text{ref}}(y_w \mid x)}
+      -
+      \log \frac{\pi_\theta(y_l \mid x)}{\pi_{\text{ref}}(y_l \mid x)}
+    \right]
+  \right)
+\right]
+$$</p>
+<p>其中序列 log-prob 展开为：</p>
+<p>$$
+\log \pi_\theta(y \mid x)
+= \sum_{t=1}^{|y|}
+\log \pi_\theta\!\left(y_t \mid x, y_{1:t-1}\right)
+$$</p>
+<p><strong>特征</strong>：</p>
+<ul>
+<li>数据量小（几千到几十万偏好对）</li>
+<li>算力开销低于 Pretrain 两个数量级</li>
+<li>但对最终用户体验的影响 <strong>远大于</strong> Pretrain 算力增量</li>
+</ul>
+<h2 class="section" id="_1"><span class="secnum">§</span>三阶段对比表</h2>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>Pretrain</th>
+<th>SFT</th>
+<th>Alignment</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>监督信号</td>
+<td>自监督（next token）</td>
+<td>监督（参考答案）</td>
+<td>比较（偏好对）或 reward</td>
+</tr>
+<tr>
+<td>数据量</td>
+<td>1–15T tokens</td>
+<td>1w–100w 样本</td>
+<td>1k–50w 偏好对</td>
+</tr>
+<tr>
+<td>算力占比</td>
+<td>~99%</td>
+<td>~0.5%</td>
+<td>~0.5%</td>
+</tr>
+<tr>
+<td>主要能力来源</td>
+<td>知识、语法、推理</td>
+<td>指令格式</td>
+<td>HHH、风格、安全</td>
+</tr>
+<tr>
+<td>模型大小变化</td>
+<td>决定智商上限</td>
+<td>通常不变</td>
+<td>通常不变</td>
+</tr>
+<tr>
+<td>典型时长（70B 模型）</td>
+<td>数月</td>
+<td>1–7 天</td>
+<td>1–14 天</td>
+</tr>
+</tbody>
+</table>
+<h2 class="section" id="loss-maskingsft"><span class="secnum">§</span>Loss masking：SFT 的关键细节</h2>
+<p>很多人第一次看 SFT 代码会困惑：明明是 next token prediction，为什么和 Pretrain 不一样？</p>
+<p>答案：<strong>SFT 只在 assistant 的 token 上计算 loss</strong>，user 与 system 部分被 mask 掉。</p>
+<div class="codehl"><pre><span></span><code><span class="c1"># 简化示意（真实实现在 TRL DataCollatorForCompletionOnlyLM）</span>
+<span class="n">input_ids</span>   <span class="o">=</span> <span class="p">[</span><span class="o">&lt;|</span><span class="n">system</span><span class="o">|&gt;</span><span class="p">]</span> <span class="o">+</span> <span class="n">sys</span> <span class="o">+</span> <span class="p">[</span><span class="o">&lt;|</span><span class="n">user</span><span class="o">|&gt;</span><span class="p">]</span> <span class="o">+</span> <span class="n">usr</span> <span class="o">+</span> <span class="p">[</span><span class="o">&lt;|</span><span class="n">assistant</span><span class="o">|&gt;</span><span class="p">]</span> <span class="o">+</span> <span class="n">asn</span> <span class="o">+</span> <span class="p">[</span><span class="o">&lt;|</span><span class="n">eos</span><span class="o">|&gt;</span><span class="p">]</span>
+<span class="n">labels</span>      <span class="o">=</span> <span class="p">[</span><span class="o">-</span><span class="mi">100</span><span class="p">]</span><span class="o">*</span><span class="nb">len</span><span class="p">(</span><span class="n">sys</span><span class="o">+</span><span class="n">usr_prefix</span><span class="p">)</span> <span class="o">+</span> <span class="p">[</span><span class="o">&lt;|</span><span class="n">assistant</span><span class="o">|&gt;</span><span class="p">]</span> <span class="o">+</span> <span class="n">asn</span> <span class="o">+</span> <span class="p">[</span><span class="o">&lt;|</span><span class="n">eos</span><span class="o">|&gt;</span><span class="p">]</span>
+<span class="c1">#              ^^^^^^^^^^^^^^^^^^^^^^^^^   user 部分 mask 成 -100，不算 loss</span>
+</code></pre></div>
+
+<p>PyTorch <code>CrossEntropyLoss(ignore_index=-100)</code> 自动忽略 -100 位置。这是 SFT 与 Pretrain 在代码层面的唯一区别。</p>
+<div class="callout tip"><span class="label">工业实践</span><p>如果你忘了 mask user 部分，模型会"学会预测用户在问什么"，在多轮对话场景会出现严重的 hallucination——它会替用户编下一句问话。这是新手最常见的 bug。</p>
+</div>
+<h2 class="section" id="chat-template"><span class="secnum">§</span>Chat template：被低估的工程细节</h2>
+<p>不同模型家族用不同的对话模板。同一份数据，用错模板，效果可以差 30%。</p>
+<p>LLaMA-3.1 模板：</p>
+<div class="codehl"><pre><span></span><code>&lt;|begin_of_text|&gt;&lt;|start_header_id|&gt;system&lt;|end_header_id|&gt;
+
+You are a helpful assistant.&lt;|eot_id|&gt;&lt;|start_header_id|&gt;user&lt;|end_header_id|&gt;
+
+What is 2+2?&lt;|eot_id|&gt;&lt;|start_header_id|&gt;assistant&lt;|end_header_id|&gt;
+
+4&lt;|eot_id|&gt;
+</code></pre></div>
+
+<p>Qwen2.5 模板：</p>
+<div class="codehl"><pre><span></span><code>&lt;|im_start|&gt;system
+You are a helpful assistant.&lt;|im_end|&gt;
+&lt;|im_start|&gt;user
+What is 2+2?&lt;|im_end|&gt;
+&lt;|im_start|&gt;assistant
+4&lt;|im_end|&gt;
+</code></pre></div>
+
+<p><code>transformers</code> 自带：</p>
+<div class="codehl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoTokenizer</span>
+<span class="n">tok</span> <span class="o">=</span> <span class="n">AutoTokenizer</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">&quot;Qwen/Qwen2.5-0.5B-Instruct&quot;</span><span class="p">)</span>
+<span class="n">msgs</span> <span class="o">=</span> <span class="p">[{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span><span class="s2">&quot;user&quot;</span><span class="p">,</span><span class="s2">&quot;content&quot;</span><span class="p">:</span><span class="s2">&quot;hi&quot;</span><span class="p">}]</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">tok</span><span class="o">.</span><span class="n">apply_chat_template</span><span class="p">(</span><span class="n">msgs</span><span class="p">,</span> <span class="n">tokenize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">add_generation_prompt</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+</code></pre></div>
+
+<div class="callout tip"><span class="label">工业实践</span><p>RLHF 阶段，<strong>Policy / Reference / Reward 三个模型必须用同一个 chat template</strong>。否则 KL 散度计算时，token 序列不对齐，会得到无意义的惩罚。如果换了 base model，整套 prompt 渲染逻辑都要重做。</p>
+</div>
+<h2 class="section" id="rlhf-sft"><span class="secnum">§</span>为什么 RLHF 必须在 SFT 之后</h2>
+<p>理论上，从 base model 直接做 RLHF 是可以的（早期 OpenAI summarization 工作就是这样）。但实践上不推荐，原因有三：</p>
+<ol>
+<li><strong>采样质量</strong>：base model 不会跟随指令，rollout 出来的样本大都跑题，reward model 根本没法打分。</li>
+<li><strong>KL 锚点</strong>：RLHF 的 KL penalty 把 policy 拉向 reference。reference 是 base model 的话，policy 会被拉向"互联网风格"而非"助手风格"。</li>
+<li><strong>数据效率</strong>：base → SFT → RLHF 等于先在大数据上用便宜的 cross-entropy 学到了 80% 行为，RLHF 只需调整最后 20%；跳过 SFT，等于让 RL 算法去学全部，样本效率极低。</li>
+</ol>
+<h2 class="section" id="_2"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>论文：Brown et al., <em>Language Models are Few-Shot Learners</em>, 2020（GPT-3，Pretrain 范式确立）</li>
+<li>论文：Wei et al., <em>Finetuned Language Models Are Zero-Shot Learners</em>, 2021（FLAN，SFT 范式确立）</li>
+<li>报告：Lambert et al., <em>Tülu 3 Technical Report</em>, 2024（最佳的 SFT→DPO→RLVR 全流程公开实现）</li>
+<li>代码：<code>transformers/src/transformers/tokenization_utils_base.py</code> 中的 <code>apply_chat_template</code></li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/01-introduction/03-prerequisites.html"><div class="direction">← 上一节</div><div class="title">1.3 环境与软件版本说明</div></a>
+<a class="next" href="../../docs/02-foundations/02-rl-basics.html"><div class="direction">下一节 →</div><div class="title">2.2 强化学习关键概念</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

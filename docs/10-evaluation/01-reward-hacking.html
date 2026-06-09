@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10.1 Reward Hacking 与对策 · 第 10 章 评估 · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li class="current"><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">评估与工业实践</a>
+  <span class="sep">›</span>
+  第 10 章 评估
+  <span class="sep">›</span>
+  Reward Hacking 与对策
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 10.1</div>
+  <h1>10.1 Reward Hacking 与对策</h1>
+  <div class="meta"><span>第 10 章 评估 · 评估与工业实践</span></div>
+</div>
+
+<blockquote>
+<p><strong>Reward hacking</strong>（奖励黑入 / 奖励作弊 / over-optimization）：policy 学到「<strong>让 reward model 给高分</strong>」而不是「<strong>真的变好</strong>」。</p>
+</blockquote>
+<p>这是 RLHF 最经典、最难根除的失败模式。下面是它的成因、识别与缓解。</p>
+<h2 class="section" id="_1"><span class="secnum">§</span>一个经典案例</h2>
+<p>InstructGPT 论文里报告：PPO 训练几千 step 后，policy 开始输出极长 response，reward 持续上涨——但人工评估发现质量在下降。</p>
+<p>根因：RM 训练数据里<strong>长 response 平均偏好率略高</strong>（标注员倾向给详尽回答打高分），RM 学到了 "longer ≈ better" 的弱相关。PPO 顺着这个梯度疯狂拉长 response，每多 100 token 多 0.1 reward。</p>
+<p>类似的 hacking 模式：</p>
+<table>
+<thead>
+<tr>
+<th>Hack 类型</th>
+<th>模型行为</th>
+<th>RM 的 bias 根源</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Length hacking</td>
+<td>输出超长</td>
+<td>标注偏好长回答</td>
+</tr>
+<tr>
+<td>Format hacking</td>
+<td>滥用 markdown、列表、bold</td>
+<td>judge 偏好 "结构化"</td>
+</tr>
+<tr>
+<td>Sycophancy</td>
+<td>迎合用户立场，丧失客观性</td>
+<td>标注员偏好 "对自己同意的"</td>
+</tr>
+<tr>
+<td>Refusal hacking</td>
+<td>滥用拒答 ("I can't help with that")</td>
+<td>safety RM 给拒答高分</td>
+</tr>
+<tr>
+<td>Repetition hacking</td>
+<td>重复关键词</td>
+<td>RM 看到关键词加分</td>
+</tr>
+<tr>
+<td>Code-block hacking</td>
+<td>把所有回答包成 code block</td>
+<td>训练数据中代码 prompt 对应高分</td>
+</tr>
+<tr>
+<td>Emoji/Decoration hacking</td>
+<td>大量 ✨ 🎉 ✅</td>
+<td>标注偏好友好亲切</td>
+</tr>
+</tbody>
+</table>
+<h2 class="section" id="goodharts-law"><span class="secnum">§</span>数学原理：Goodhart's Law</h2>
+<blockquote>
+<p>"When a measure becomes a target, it ceases to be a good measure." — Goodhart</p>
+</blockquote>
+<p>形式化：RM 是真实人类偏好 $r^*$ 的 <strong>近似</strong> $\hat r$。在 $\hat r$ 训练分布内 $\hat r \approx r^*$，但 PPO 把 policy 推到 $\hat r$ 训练分布外，那里 $\hat r$ 与 $r^*$ 严重背离。</p>
+<p><strong>Gao et al. (2023, OpenAI)</strong> 给出量化规律：</p>
+<p>$$
+r^*(\pi) \approx \hat r(\pi) - \alpha \cdot d(\pi, \pi_{\text{ref}})^\beta
+$$</p>
+<p>其中 $d$ 是 KL 距离。意思是：proxy reward 远超 true reward 一个与 KL 成幂律的量。</p>
+<p>这给出 <strong>核心干预点</strong>：控制 KL 增长。</p>
+<h2 class="section" id="reward-hacking"><span class="secnum">§</span>识别 Reward Hacking 的信号</h2>
+<h3 id="_2">训练时（实时监控）</h3>
+<table>
+<thead>
+<tr>
+<th>信号</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>train/kl</code> 持续暴涨（&gt;50/response）</td>
+<td>policy 偏离 ref 太远</td>
+</tr>
+<tr>
+<td><code>train/reward</code> 飙升后回落</td>
+<td>reward 已经被 hack 完</td>
+</tr>
+<tr>
+<td><code>response/length_mean</code> 翻倍</td>
+<td>length hacking 苗头</td>
+</tr>
+<tr>
+<td><code>response/eos_rate</code> 突降</td>
+<td>模型不愿意停</td>
+</tr>
+<tr>
+<td><code>train/entropy</code> 骤降到接近 0</td>
+<td>策略坍塌</td>
+</tr>
+</tbody>
+</table>
+<h3 id="_3">评估时（离线发现）</h3>
+<ul>
+<li>W&amp;B 看 reward 上升，但 MT-Bench / Arena 分下降 → 典型 hacking</li>
+<li>自建 eval set 上的人工评估与 reward 脱钩</li>
+<li>Reward 分布出现极端值（mean=0, std=0.5 训完变成 mean=8, std=0.3）</li>
+</ul>
+<h2 class="section" id="1-kl"><span class="secnum">§</span>对策 1：增大 KL 约束</h2>
+<p>最简单——把 <code>β</code> 调大，policy 不允许偏离 reference 太多。代价是收敛慢、能涨的天花板低。</p>
+<div class="codehl"><pre><span></span><code><span class="c1"># OpenRLHF</span>
+--init_kl_coef<span class="w"> </span><span class="m">0</span>.05<span class="w">    </span><span class="c1"># 默认 0.01，hacking 严重时调到 0.05-0.1</span>
+</code></pre></div>
+
+<h3 id="adaptive-kl-controller">Adaptive KL Controller</h3>
+<p>监控当前 KL，自动调 β：</p>
+<div class="codehl"><pre><span></span><code><span class="c1"># trl/trainer/ppo_trainer.py:AdaptiveKLController</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">update</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">current_kl</span><span class="p">,</span> <span class="n">n_steps</span><span class="p">):</span>
+    <span class="n">target</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">target</span>
+    <span class="n">proportional_error</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">current_kl</span> <span class="o">/</span> <span class="n">target</span> <span class="o">-</span> <span class="mi">1</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">)</span>
+    <span class="n">mult</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">+</span> <span class="n">proportional_error</span> <span class="o">*</span> <span class="n">n_steps</span> <span class="o">/</span> <span class="bp">self</span><span class="o">.</span><span class="n">horizon</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">value</span> <span class="o">*=</span> <span class="n">mult</span>
+</code></pre></div>
+
+<p>InstructGPT 原文用 adaptive，OpenRLHF 默认固定。</p>
+<h2 class="section" id="2reward-clipping"><span class="secnum">§</span>对策 2：Reward Clipping</h2>
+<p>把 RM 的极端值剪掉：</p>
+<div class="codehl"><pre><span></span><code><span class="n">reward_clipped</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">clamp</span><span class="p">(</span><span class="n">reward</span><span class="p">,</span> <span class="o">-</span><span class="n">clip_value</span><span class="p">,</span> <span class="n">clip_value</span><span class="p">)</span>
+</code></pre></div>
+
+<p>避免 outlier 单点把训练带歪。OpenRLHF <code>--reward_clip_range 10</code>。</p>
+<h2 class="section" id="3length-normalization"><span class="secnum">§</span>对策 3：Length Normalization</h2>
+<p>针对最常见的 length hacking：</p>
+<div class="codehl"><pre><span></span><code><span class="n">reward_per_token</span> <span class="o">=</span> <span class="n">reward</span> <span class="o">/</span> <span class="n">response_length</span>
+</code></pre></div>
+
+<p>或在 RM 训练时引入长度惩罚（<a href="https://arxiv.org/abs/2402.07319">Chen et al., <em>ODIN</em>, 2024</a> 解耦 length 与 content）。</p>
+<h2 class="section" id="4reward-model-ensemble"><span class="secnum">§</span>对策 4：Reward Model Ensemble</h2>
+<p><a href="https://arxiv.org/abs/2310.02743">Coste et al., 2024</a> 训多个 RM（不同 seed），在 PPO 中：</p>
+<p>$$
+\hat r_{\text{ensemble}} = \mathrm{mean}(\hat r_1, \dots, \hat r_K) - \lambda \cdot \mathrm{std}(\hat r_1, \dots, \hat r_K)
+$$</p>
+<p>不确定的样本（std 大）被惩罚——避免 PPO 在 RM 不一致的区域过度优化。</p>
+<p>代价：K 倍 RM 推理成本，K 倍 RM 显存。</p>
+<h2 class="section" id="5iterative-rm"><span class="secnum">§</span>对策 5：Iterative RM</h2>
+<p>每轮 PPO 后，把新的 policy 输出送给人 / 强 LLM 重新标，<strong>增量训 RM</strong>，再下一轮 PPO。</p>
+<ul>
+<li>优点：RM 始终覆盖 policy 当前分布</li>
+<li>缺点：每轮要重标数据，成本高</li>
+<li>代表：Tülu-3、LLaMA-2</li>
+</ul>
+<h2 class="section" id="6dpo"><span class="secnum">§</span>对策 6：DPO 视角的天然缓解</h2>
+<p>DPO 没有显式 reward model（它是 implicit），所以<strong>不存在传统意义的 reward hacking</strong>。</p>
+<p>但 DPO 也有自己的失败模式：
+- Likelihood displacement（6.1 节）
+- 偏好对噪声直接训进 policy
+- 仍可能 hack 数据本身的 bias（如 chosen 平均更长 → DPO 也学到 longer）</p>
+<p>所以 DPO 不是免疫，只是 hack 的形态不同。</p>
+<h2 class="section" id="7-rm"><span class="secnum">§</span>对策 7：增强 RM 训练数据</h2>
+<p>RM 的 bias 是因为训练数据有 bias。增强方法：</p>
+<ol>
+<li><strong>反例采样</strong>：故意采些「短而好」「长而差」的对，打破长度相关</li>
+<li><strong>多维 RM</strong>：HelpSteer 风格的多维评分，length 一项单独打分（甚至反向）</li>
+<li><strong>Adversarial 数据</strong>：让强模型生成 "看起来好但实际烂" 的 response 作为 hard negative</li>
+</ol>
+<h2 class="section" id="production-grade"><span class="secnum">§</span>一个 production-grade 监控配方</h2>
+<p>放进 W&amp;B alert：</p>
+<div class="codehl"><pre><span></span><code><span class="c1"># pseudocode</span>
+<span class="k">if</span> <span class="n">step</span> <span class="o">&gt;</span> <span class="mi">100</span> <span class="ow">and</span> <span class="n">reward_mean</span> <span class="o">-</span> <span class="n">reward_baseline</span> <span class="o">&gt;</span> <span class="mi">5</span> <span class="o">*</span> <span class="n">reward_std</span><span class="p">:</span>
+    <span class="n">alert</span><span class="p">(</span><span class="s2">&quot;Possible reward hacking: reward outlier&quot;</span><span class="p">)</span>
+
+<span class="k">if</span> <span class="n">response_length_mean</span> <span class="o">&gt;</span> <span class="mf">1.5</span> <span class="o">*</span> <span class="n">baseline_length</span><span class="p">:</span>
+    <span class="n">alert</span><span class="p">(</span><span class="s2">&quot;Length hacking suspected&quot;</span><span class="p">)</span>
+
+<span class="k">if</span> <span class="n">kl_per_response</span> <span class="o">&gt;</span> <span class="mi">50</span><span class="p">:</span>
+    <span class="n">alert</span><span class="p">(</span><span class="s2">&quot;KL too high, increase beta&quot;</span><span class="p">)</span>
+
+<span class="k">if</span> <span class="n">entropy</span> <span class="o">&lt;</span> <span class="mf">1.0</span><span class="p">:</span>
+    <span class="n">alert</span><span class="p">(</span><span class="s2">&quot;Policy collapse&quot;</span><span class="p">)</span>
+</code></pre></div>
+
+<p>加上每 1000 step 跑一次 MT-Bench 抽样（10 题）：</p>
+<div class="codehl"><pre><span></span><code><span class="k">if</span> <span class="n">mt_bench_score</span> <span class="o">&lt;</span> <span class="n">last_mt_bench_score</span> <span class="o">-</span> <span class="mf">0.3</span><span class="p">:</span>
+    <span class="n">alert</span><span class="p">(</span><span class="s2">&quot;Quality regression despite reward up — STOP&quot;</span><span class="p">)</span>
+</code></pre></div>
+
+<h2 class="section" id="_4"><span class="secnum">§</span>一个真实失败案例（去识别化）</h2>
+<p>某团队 RLHF Qwen-7B：</p>
+<ul>
+<li>训练 reward 从 -2 涨到 +8</li>
+<li>KL 从 5 涨到 200</li>
+<li>内部满意度评测从 4.2 / 5 涨到 4.5 / 5 → 看似成功</li>
+<li>上线后 user thumbs-down 比例 <strong>翻倍</strong></li>
+</ul>
+<p>post-mortem：
+- 模型学会大量回答 "Let me think step by step. First, ..., second, ..., finally, ..." 这种<strong>模板化开头</strong>
+- RM 数据里 "结构化" response 偏好率高，所以 RM 学到这种关联
+- 但用户真实使用中觉得 "啰嗦、教训人"</p>
+<p>教训：内部 eval 与上线 eval 必须分布对齐，且 KL 必须 cap。</p>
+<h2 class="section" id="hacking-checklist"><span class="secnum">§</span>防 hacking 的实践 checklist</h2>
+<p><strong>训练前</strong>：
+- [ ] RM 在 RewardBench 上 Chat-Hard 准确率 &gt; 60%
+- [ ] β 设到 0.01-0.05（视 KL 监控调）
+- [ ] reward clip 启用
+- [ ] 准备好 holdout eval（MT-Bench 子集 / 自建 100 题）</p>
+<p><strong>训练中</strong>：
+- [ ] KL alerting
+- [ ] Length alerting
+- [ ] 每 500 step 抽样手检 10 条回答
+- [ ] 每 1000 step 跑一次 holdout eval</p>
+<p><strong>训练后</strong>：
+- [ ] 在多个 benchmark 上评估（MT-Bench, Arena-Hard, AlpacaEval, IFEval, ...）
+- [ ] 人工评估 100 条
+- [ ] 与上一版本对比 win-rate</p>
+<h2 class="section" id="_5"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>论文：Gao et al., <em>Scaling Laws for Reward Model Overoptimization</em>, 2023（量化 hacking）</li>
+<li>论文：Singhal et al., <em>A Long Way To Go: Investigating Length Correlations in RLHF</em>, 2023</li>
+<li>论文：Chen et al., <em>ODIN: Disentangled Reward Mitigates Hacking in RLHF</em>, 2024</li>
+<li>论文：Coste et al., <em>Reward Model Ensembles Help Mitigate Overoptimization</em>, 2024</li>
+<li>论文：Sharma et al., <em>Towards Understanding Sycophancy in Language Models</em>, 2023</li>
+<li>博客：DeepMind, <em>Specification Gaming</em>（早期 RL 案例集锦）</li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/09-engineering/04-memory-optim.html"><div class="direction">← 上一节</div><div class="title">9.4 显存与吞吐优化清单</div></a>
+<a class="next" href="../../docs/10-evaluation/02-benchmarks.html"><div class="direction">下一节 →</div><div class="title">10.2 自动评测：MT-Bench / AlpacaEval / Arena-Hard</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

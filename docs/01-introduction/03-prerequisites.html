@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.3 环境与软件版本说明 · 第 1 章 引言 · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li class="current"><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">引言与基础</a>
+  <span class="sep">›</span>
+  第 1 章 引言
+  <span class="sep">›</span>
+  环境与软件版本说明
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 1.3</div>
+  <h1>1.3 环境与软件版本说明</h1>
+  <div class="meta"><span>第 1 章 引言 · 引言与基础</span></div>
+</div>
+
+<h2 class="section" id="_1"><span class="secnum">§</span>教程所依赖的版本</h2>
+<p>代码引用与示例在如下环境下验证：</p>
+<table>
+<thead>
+<tr>
+<th>组件</th>
+<th>版本</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Python</td>
+<td>3.10 / 3.11</td>
+<td>3.12 暂不推荐（部分依赖未跟上）</td>
+</tr>
+<tr>
+<td>PyTorch</td>
+<td>2.4+</td>
+<td>flash-attn 与 vLLM 对 2.4+ 有更好支持</td>
+</tr>
+<tr>
+<td>Transformers</td>
+<td>4.46+</td>
+<td>支持 <code>Qwen2</code>, <code>Llama-3</code>, <code>DeepSeek-V2</code> 等架构</td>
+</tr>
+<tr>
+<td>TRL</td>
+<td>0.12+</td>
+<td>引入 <code>GRPOTrainer</code>，教程引用版本</td>
+</tr>
+<tr>
+<td>accelerate</td>
+<td>1.0+</td>
+<td>TRL 训练器底层</td>
+</tr>
+<tr>
+<td>DeepSpeed</td>
+<td>0.15+</td>
+<td>ZeRO-3 + offload</td>
+</tr>
+<tr>
+<td>vLLM</td>
+<td>0.6+</td>
+<td>OpenRLHF 与 TRL 都支持作为 rollout backend</td>
+</tr>
+<tr>
+<td>Ray</td>
+<td>2.40+</td>
+<td>OpenRLHF 编排依赖</td>
+</tr>
+<tr>
+<td>OpenRLHF</td>
+<td>0.4+</td>
+<td>教程引用版本</td>
+</tr>
+<tr>
+<td>veRL</td>
+<td>0.2+</td>
+<td>HybridFlow 架构演示</td>
+</tr>
+<tr>
+<td>flash-attn</td>
+<td>2.6+</td>
+<td>训练加速近 2 倍</td>
+</tr>
+<tr>
+<td>bitsandbytes</td>
+<td>0.44+</td>
+<td>QLoRA</td>
+</tr>
+<tr>
+<td>peft</td>
+<td>0.13+</td>
+<td>LoRA</td>
+</tr>
+<tr>
+<td>datasets</td>
+<td>3.0+</td>
+<td>HuggingFace 数据集</td>
+</tr>
+</tbody>
+</table>
+<div class="callout tip"><span class="label">工业实践</span><p>RLHF 依赖栈非常脆。<strong>强烈建议</strong> 用 <code>uv</code> 或 <code>conda</code> 锁版本，并把 <code>pip list --format=freeze</code> 写进训练目录的元数据。我们见过太多次「同样代码，换台机器就 NaN」的故事，根因都是某个 transitive dependency 偷偷升级了。</p>
+</div>
+<h2 class="section" id="_2"><span class="secnum">§</span>推荐的硬件配置</h2>
+<table>
+<thead>
+<tr>
+<th>教程模块</th>
+<th>最小可跑配置</th>
+<th>推荐配置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>第 3 章 SFT 示例（0.5B）</td>
+<td>1× 24G</td>
+<td>1× A100 80G</td>
+</tr>
+<tr>
+<td>第 4 章 RM 示例（0.5B）</td>
+<td>1× 24G</td>
+<td>1× A100 80G</td>
+</tr>
+<tr>
+<td>第 5 章 PPO 示例（1B）</td>
+<td>1× 40G</td>
+<td>1× A100 80G</td>
+</tr>
+<tr>
+<td>第 6 章 DPO 示例（1B）</td>
+<td>1× 24G</td>
+<td>1× A100 80G</td>
+</tr>
+<tr>
+<td>第 8-9 章框架对比（7B+）</td>
+<td>8× A100 80G</td>
+<td>8× H100 80G</td>
+</tr>
+</tbody>
+</table>
+<p>对于完全没有 GPU 的读者，建议在 <a href="https://colab.research.google.com">Colab Pro</a>（A100 40G）或 <a href="https://modal.com">Modal</a> / <a href="https://runpod.io">RunPod</a> 等按小时计费云上跑示例。</p>
+<h2 class="section" id="_3"><span class="secnum">§</span>一份能跑起来的最小环境</h2>
+<div class="codehl"><pre><span></span><code><span class="c1"># 1. 装 Python 与基础工具（建议用 uv）</span>
+curl<span class="w"> </span>-LsSf<span class="w"> </span>https://astral.sh/uv/install.sh<span class="w"> </span><span class="p">|</span><span class="w"> </span>sh
+uv<span class="w"> </span>venv<span class="w"> </span>.venv<span class="w"> </span>--python<span class="w"> </span><span class="m">3</span>.10
+<span class="nb">source</span><span class="w"> </span>.venv/bin/activate
+
+<span class="c1"># 2. 装 PyTorch（按你的 CUDA 版本）</span>
+uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="nv">torch</span><span class="o">==</span><span class="m">2</span>.4.0<span class="w"> </span>--index-url<span class="w"> </span>https://download.pytorch.org/whl/cu121
+
+<span class="c1"># 3. 装核心库</span>
+uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="nv">transformers</span><span class="o">==</span><span class="m">4</span>.46.0<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="nv">accelerate</span><span class="o">==</span><span class="m">1</span>.0.1<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="nv">trl</span><span class="o">==</span><span class="m">0</span>.12.0<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="nv">datasets</span><span class="o">==</span><span class="m">3</span>.0.0<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="nv">peft</span><span class="o">==</span><span class="m">0</span>.13.0<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="nv">deepspeed</span><span class="o">==</span><span class="m">0</span>.15.4<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span><span class="nv">bitsandbytes</span><span class="o">==</span><span class="m">0</span>.44.0<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>sentencepiece<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>wandb
+
+<span class="c1"># 4. 装 flash-attn（编译可能需要 5-10 分钟）</span>
+uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>flash-attn<span class="o">==</span><span class="m">2</span>.6.3<span class="w"> </span>--no-build-isolation
+
+<span class="c1"># 5. 装 vLLM（用于 rollout 加速）</span>
+uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="nv">vllm</span><span class="o">==</span><span class="m">0</span>.6.3
+
+<span class="c1"># 6. （可选）装 OpenRLHF 或 veRL</span>
+uv<span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span><span class="nv">openrlhf</span><span class="o">==</span><span class="m">0</span>.4.0
+<span class="c1"># 或</span>
+git<span class="w"> </span>clone<span class="w"> </span>https://github.com/volcengine/verl<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span><span class="nb">cd</span><span class="w"> </span>verl<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>pip<span class="w"> </span>install<span class="w"> </span>-e<span class="w"> </span>.
+</code></pre></div>
+
+<h2 class="section" id="_4"><span class="secnum">§</span>验证安装</h2>
+<div class="codehl"><pre><span></span><code><span class="c1"># verify.py</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">torch</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;CUDA:&quot;</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">is_available</span><span class="p">(),</span> <span class="s2">&quot;| device count:&quot;</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">cuda</span><span class="o">.</span><span class="n">device_count</span><span class="p">())</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;PyTorch:&quot;</span><span class="p">,</span> <span class="n">torch</span><span class="o">.</span><span class="n">__version__</span><span class="p">)</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">transformers</span><span class="o">,</span><span class="w"> </span><span class="nn">trl</span><span class="o">,</span><span class="w"> </span><span class="nn">accelerate</span><span class="o">,</span><span class="w"> </span><span class="nn">peft</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;transformers:&quot;</span><span class="p">,</span> <span class="n">transformers</span><span class="o">.</span><span class="n">__version__</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;trl:&quot;</span><span class="p">,</span> <span class="n">trl</span><span class="o">.</span><span class="n">__version__</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;accelerate:&quot;</span><span class="p">,</span> <span class="n">accelerate</span><span class="o">.</span><span class="n">__version__</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="s2">&quot;peft:&quot;</span><span class="p">,</span> <span class="n">peft</span><span class="o">.</span><span class="n">__version__</span><span class="p">)</span>
+
+<span class="k">try</span><span class="p">:</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">flash_attn</span><span class="w"> </span><span class="kn">import</span> <span class="n">flash_attn_func</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;flash-attn: OK&quot;</span><span class="p">)</span>
+<span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;flash-attn: NOT installed (训练会慢但不致命)&quot;</span><span class="p">)</span>
+
+<span class="k">try</span><span class="p">:</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">vllm</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;vllm:&quot;</span><span class="p">,</span> <span class="n">vllm</span><span class="o">.</span><span class="n">__version__</span><span class="p">)</span>
+<span class="k">except</span> <span class="ne">ImportError</span><span class="p">:</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;vllm: NOT installed (PPO 章节示例需要)&quot;</span><span class="p">)</span>
+</code></pre></div>
+
+<h2 class="section" id="_5"><span class="secnum">§</span>模型与数据集准备</h2>
+<p>示例统一使用以下小模型，方便单卡复现：</p>
+<table>
+<thead>
+<tr>
+<th>用途</th>
+<th>模型</th>
+<th>大小</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>SFT / RM base</td>
+<td><code>Qwen/Qwen2.5-0.5B</code></td>
+<td>0.5B</td>
+</tr>
+<tr>
+<td>PPO / DPO policy</td>
+<td><code>Qwen/Qwen2.5-1.5B-Instruct</code></td>
+<td>1.5B</td>
+</tr>
+<tr>
+<td>大规模实验</td>
+<td><code>meta-llama/Llama-3.1-8B-Instruct</code></td>
+<td>8B</td>
+</tr>
+</tbody>
+</table>
+<p>数据集：
+- SFT：<code>HuggingFaceH4/ultrachat_200k</code>（subset）
+- 偏好：<code>HuggingFaceH4/ultrafeedback_binarized</code>（DPO/RM 通用）
+- PPO prompt 池：<code>HuggingFaceH4/instruction-dataset</code></p>
+<p>下载：</p>
+<div class="codehl"><pre><span></span><code>huggingface-cli<span class="w"> </span>login<span class="w">   </span><span class="c1"># 如果模型受 license 限制</span>
+huggingface-cli<span class="w"> </span>download<span class="w"> </span>Qwen/Qwen2.5-0.5B<span class="w"> </span>--local-dir<span class="w"> </span>./models/qwen2.5-0.5b
+huggingface-cli<span class="w"> </span>download<span class="w"> </span>HuggingFaceH4/ultrafeedback_binarized<span class="w"> </span>--repo-type<span class="w"> </span>dataset<span class="w"> </span>--local-dir<span class="w"> </span>./data/ultrafeedback
+</code></pre></div>
+
+<h2 class="section" id="_6"><span class="secnum">§</span>关于代码引用</h2>
+<p>后续章节里所有 <code>trl/trainer/xxx.py:NN</code> 这样的引用，对应的是 TRL <code>v0.12.0</code> 的源码。更新版本里行号可能漂移，但类与函数名一般不变，按符号搜索即可。</p>
+<p>OpenRLHF 与 veRL 同理，分别按 <code>v0.4.0</code> 与 <code>v0.2.0</code> 引用。</p>
+<h2 class="section" id="_7"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li><a href="https://huggingface.co/docs/trl/installation">HuggingFace TRL 安装文档</a></li>
+<li><a href="https://github.com/OpenRLHF/OpenRLHF">OpenRLHF README</a></li>
+<li><a href="https://docs.vllm.ai/en/latest/getting_started/installation.html">vLLM 安装指南</a></li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/01-introduction/02-history.html"><div class="direction">← 上一节</div><div class="title">1.2 简史：从 InstructGPT 到 GRPO</div></a>
+<a class="next" href="../../docs/02-foundations/01-llm-basics.html"><div class="direction">下一节 →</div><div class="title">2.1 LLM 训练范式速通</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

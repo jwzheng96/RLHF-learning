@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3.2 指令数据的构造与清洗 · 第 3 章 SFT · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li class="current"><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">三阶段范式</a>
+  <span class="sep">›</span>
+  第 3 章 SFT
+  <span class="sep">›</span>
+  指令数据的构造与清洗
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 3.2</div>
+  <h1>3.2 指令数据的构造与清洗</h1>
+  <div class="meta"><span>第 3 章 SFT · 三阶段范式</span></div>
+</div>
+
+<p>「<strong>数据质量决定 SFT 的天花板</strong>」——这句话被反复验证。LIMA（1k 高质量样本超过 65k 低质量样本）和 LLaMA-2（27k → 用 alignment 加成）是两个经典证据。</p>
+<h2 class="section" id="sft"><span class="secnum">§</span>一条 SFT 样本长什么样</h2>
+<p>最常见的 OpenAI ChatML 格式：</p>
+<div class="codehl"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;messages&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[</span>
+<span class="w">    </span><span class="p">{</span><span class="nt">&quot;role&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;system&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;content&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;You are a helpful assistant.&quot;</span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="nt">&quot;role&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;user&quot;</span><span class="p">,</span><span class="w">   </span><span class="nt">&quot;content&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Explain the difference between TCP and UDP.&quot;</span><span class="p">},</span>
+<span class="w">    </span><span class="p">{</span><span class="nt">&quot;role&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;assistant&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;content&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;TCP is connection-oriented...&quot;</span><span class="p">}</span>
+<span class="w">  </span><span class="p">]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>多轮也是这个 schema，append 即可。HuggingFace 数据集（如 <code>HuggingFaceH4/ultrachat_200k</code>）统一用这个格式。</p>
+<h2 class="section" id="_1"><span class="secnum">§</span>数据来源谱系</h2>
+<table>
+<thead>
+<tr>
+<th>来源类型</th>
+<th>代表数据集</th>
+<th>优点</th>
+<th>缺点</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>人工编写</td>
+<td>OpenAssistant, Dolly</td>
+<td>质量最高</td>
+<td>贵、慢、量小</td>
+</tr>
+<tr>
+<td>强模型蒸馏</td>
+<td>UltraChat, WizardLM</td>
+<td>量大、便宜</td>
+<td>受 teacher 上限约束、有 license 风险</td>
+</tr>
+<tr>
+<td>互联网精筛</td>
+<td>StackExchange QA, GitHub issues</td>
+<td>真实分布</td>
+<td>噪声大、需要重写为对话</td>
+</tr>
+<tr>
+<td>自洽生成</td>
+<td>Self-Instruct, Evol-Instruct</td>
+<td>完全自动</td>
+<td>多样性不足、易出现 hallucination</td>
+</tr>
+<tr>
+<td>任务数据改造</td>
+<td>FLAN, T0</td>
+<td>覆盖广</td>
+<td>风格机械</td>
+</tr>
+</tbody>
+</table>
+<div class="callout tip"><span class="label">工业实践</span><p><strong>2025 年的主流配方</strong>：人工种子（1-10k）+ 强模型蒸馏（50-500k，用 Claude / GPT-4o 给候选答案）+ Rejection Sampling（从模型自身生成多个候选，用 reward model 挑最优）。完全靠 AI 数据可以工作，但 diversity 与 hard case 覆盖会比纯人工差。</p>
+</div>
+<h2 class="section" id="_2"><span class="secnum">§</span>清洗流水线（推荐顺序）</h2>
+<pre class="diagram">原始数据
+   ↓
+1. 去重（exact + n-gram + embedding 三层）
+   ↓
+2. 长度过滤（去掉过短/过长，prompt + response 都查）
+   ↓
+3. 语言识别（按目标语言过滤）
+   ↓
+4. 启发式质量分（长度、重复、特殊符号比例）
+   ↓
+5. 模型打分（用 RM 或 LLM-as-judge 打 1-5 分）
+   ↓
+6. 安全过滤（敏感词 + 安全分类器）
+   ↓
+7. 格式校验（合法 JSON、role 顺序、template 兼容）
+   ↓
+干净数据
+</pre>
+
+<h3 id="1">1. 去重</h3>
+<p>三层去重缺一不可：</p>
+<ul>
+<li><strong>Exact match</strong>：<code>hash(text)</code>，最便宜，先做。</li>
+<li><strong>n-gram overlap</strong>：MinHash + LSH。<code>datasketch</code> 库。阈值 Jaccard 0.7。</li>
+<li><strong>Embedding 相似</strong>：<code>sentence-transformers</code> 算 prompt embedding，FAISS 找邻居。阈值 cosine 0.95。</li>
+</ul>
+<p>代码框架（伪）：</p>
+<div class="codehl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">datasketch</span><span class="w"> </span><span class="kn">import</span> <span class="n">MinHash</span><span class="p">,</span> <span class="n">MinHashLSH</span>
+<span class="n">lsh</span> <span class="o">=</span> <span class="n">MinHashLSH</span><span class="p">(</span><span class="n">threshold</span><span class="o">=</span><span class="mf">0.7</span><span class="p">,</span> <span class="n">num_perm</span><span class="o">=</span><span class="mi">128</span><span class="p">)</span>
+<span class="k">for</span> <span class="n">i</span><span class="p">,</span> <span class="n">doc</span> <span class="ow">in</span> <span class="nb">enumerate</span><span class="p">(</span><span class="n">docs</span><span class="p">):</span>
+    <span class="n">m</span> <span class="o">=</span> <span class="n">MinHash</span><span class="p">(</span><span class="n">num_perm</span><span class="o">=</span><span class="mi">128</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">ng</span> <span class="ow">in</span> <span class="n">ngrams</span><span class="p">(</span><span class="n">doc</span><span class="p">,</span> <span class="mi">5</span><span class="p">):</span>
+        <span class="n">m</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">ng</span><span class="o">.</span><span class="n">encode</span><span class="p">())</span>
+    <span class="n">lsh</span><span class="o">.</span><span class="n">insert</span><span class="p">(</span><span class="sa">f</span><span class="s2">&quot;doc-</span><span class="si">{</span><span class="n">i</span><span class="si">}</span><span class="s2">&quot;</span><span class="p">,</span> <span class="n">m</span><span class="p">)</span>
+<span class="c1"># 查询时</span>
+<span class="n">dup_ids</span> <span class="o">=</span> <span class="n">lsh</span><span class="o">.</span><span class="n">query</span><span class="p">(</span><span class="n">query_minhash</span><span class="p">)</span>
+</code></pre></div>
+
+<h3 id="2">2. 长度过滤</h3>
+<div class="codehl"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">length_filter</span><span class="p">(</span><span class="n">ex</span><span class="p">,</span> <span class="n">min_p</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span> <span class="n">max_p</span><span class="o">=</span><span class="mi">2048</span><span class="p">,</span> <span class="n">min_r</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span> <span class="n">max_r</span><span class="o">=</span><span class="mi">4096</span><span class="p">):</span>
+    <span class="n">p_len</span> <span class="o">=</span> <span class="n">count_tokens</span><span class="p">(</span><span class="n">ex</span><span class="p">[</span><span class="s2">&quot;prompt&quot;</span><span class="p">])</span>
+    <span class="n">r_len</span> <span class="o">=</span> <span class="n">count_tokens</span><span class="p">(</span><span class="n">ex</span><span class="p">[</span><span class="s2">&quot;response&quot;</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">min_p</span> <span class="o">&lt;=</span> <span class="n">p_len</span> <span class="o">&lt;=</span> <span class="n">max_p</span> <span class="ow">and</span> <span class="n">min_r</span> <span class="o">&lt;=</span> <span class="n">r_len</span> <span class="o">&lt;=</span> <span class="n">max_r</span>
+</code></pre></div>
+
+<div class="callout tip"><span class="label">工业实践</span><p>模型最大上下文是 8k 不代表你应该训 8k 序列。<strong>99 分位长度 + 缓冲</strong> 是常用经验值。超长样本对吞吐打击远大于其训练价值。</p>
+</div>
+<h3 id="3">3. 启发式质量分</h3>
+<p>不需要模型，几条规则就能过滤 30% 垃圾：</p>
+<ul>
+<li>重复行比例 &gt; 30% → 丢</li>
+<li>特殊符号占比 &gt; 10% → 丢</li>
+<li>平均行长 &lt; 5 字符 → 丢（多半是 ASCII art）</li>
+<li>response 与 prompt 几乎一样 → 丢（echo bug）</li>
+</ul>
+<p>参考 RedPajama / SlimPajama 的实现：<code>Cerebras/SlimPajama-DC</code>。</p>
+<h3 id="4">4. 模型打分</h3>
+<p>用 LLM-as-judge 给每条样本打 1-5 分，prompt 模板：</p>
+<div class="codehl"><pre><span></span><code>You are an expert data quality evaluator. Score the following instruction-response pair on:
+- Relevance (response addresses the instruction)
+- Accuracy (no factual errors)
+- Helpfulness (provides useful information)
+- Coherence (well-structured)
+Give a single integer 1-5.
+
+Instruction: {prompt}
+Response: {response}
+
+Score:
+</code></pre></div>
+
+<p>阈值通常取 ≥ 4 才入训练集。<strong>注意</strong>：judge 自己有 bias（preference for length, sycophancy），训出来的模型会继承。</p>
+<h3 id="5">5. 安全过滤</h3>
+<p>最少两道：
+- <strong>关键词黑名单</strong>：低成本，覆盖明显违规。
+- <strong>小模型分类器</strong>：如 <code>meta-llama/Llama-Guard-3-8B</code>，分类「safe / unsafe」。</p>
+<h2 class="section" id="packing"><span class="secnum">§</span>Packing：吞吐的关键</h2>
+<p>短样本拼成长样本，序列长度填满 <code>max_seq_len</code>，吞吐能提升 2-3 倍。</p>
+<div class="codehl"><pre><span></span><code>原始 batch:                   packing 后:
+  [SAMPLE1, PAD, PAD, ...]    [S1][S2][S3][S4][PAD]
+  [SAMPLE2, PAD, PAD, ...]    [S5][S6][S7][PAD][PAD]
+  [SAMPLE3, PAD, PAD, ...]
+</code></pre></div>
+
+<p><strong>坑</strong>：packing 后必须用 <strong>block-diagonal attention mask</strong>，否则不同样本之间会互相看到。flash-attn 通过 <code>cu_seqlens</code> 参数表达 sample 边界：</p>
+<div class="codehl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">flash_attn</span><span class="w"> </span><span class="kn">import</span> <span class="n">flash_attn_varlen_func</span>
+<span class="c1"># cu_seqlens: [0, 12, 30, 45, 60]  表示 4 个样本，长度 12/18/15/15</span>
+<span class="n">out</span> <span class="o">=</span> <span class="n">flash_attn_varlen_func</span><span class="p">(</span><span class="n">q</span><span class="p">,</span> <span class="n">k</span><span class="p">,</span> <span class="n">v</span><span class="p">,</span> <span class="n">cu_seqlens_q</span><span class="p">,</span> <span class="n">cu_seqlens_k</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
+</code></pre></div>
+
+<p>TRL <code>SFTTrainer</code> 设 <code>packing=True</code> 后自动用 <code>flash_attn_varlen</code> —— 但前提是你的模型 forward 支持。Qwen2 / Llama-3 都支持，自定义模型要查 attention 实现。</p>
+<h2 class="section" id="_3"><span class="secnum">§</span>数据混合策略</h2>
+<p>如果你同时有 chat / code / math / safety 数据，混比例怎么定？</p>
+<p><strong>经验法则</strong>：</p>
+<ol>
+<li><strong>训练目标驱动</strong>：想要代码能力强 → code 占 30-40%；通用 chat → chat 占 50%+。</li>
+<li><strong>token-balanced</strong>：按 token 数算混比，不是按样本数。代码样本通常长，几千条就能撑起 30%。</li>
+<li><strong>多语言</strong>：英文为主时，中/日/韩各占 5-10% 已足够维持能力。</li>
+</ol>
+<p>工具：<a href="https://github.com/mistralai/mistral-finetune"><code>mistralai</code></a> 与 OpenRLHF 都提供 <code>probabilities</code> 配置：</p>
+<div class="codehl"><pre><span></span><code><span class="nt">datasets</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">ultrachat</span>
+<span class="w">    </span><span class="nt">probability</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.5</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">codealpaca</span>
+<span class="w">    </span><span class="nt">probability</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.3</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">metamath</span>
+<span class="w">    </span><span class="nt">probability</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.2</span>
+</code></pre></div>
+
+<h2 class="section" id="baseline-70b-2025"><span class="secnum">§</span>一份 baseline 配方（70B 模型，2025 年中位水平）</h2>
+<table>
+<thead>
+<tr>
+<th>数据</th>
+<th>样本数</th>
+<th>备注</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>UltraChat (filtered)</td>
+<td>100k</td>
+<td>通用 chat</td>
+</tr>
+<tr>
+<td>ShareGPT (cleaned)</td>
+<td>30k</td>
+<td>真实 user 分布</td>
+</tr>
+<tr>
+<td>MetaMathQA</td>
+<td>50k</td>
+<td>数学推理</td>
+</tr>
+<tr>
+<td>CodeAlpaca-20k</td>
+<td>20k</td>
+<td>代码</td>
+</tr>
+<tr>
+<td>Self-generated safety</td>
+<td>5k</td>
+<td>拒答 + 安全</td>
+</tr>
+<tr>
+<td><strong>合计</strong></td>
+<td><strong>205k</strong></td>
+<td>训 3 epoch ≈ 600k steps</td>
+</tr>
+</tbody>
+</table>
+<p>LR=5e-6, batch=4M tokens, warmup 3%, cosine to 10% peak。</p>
+<h2 class="section" id="_4"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>论文：Zhou et al., <em>LIMA: Less Is More for Alignment</em>, 2023</li>
+<li>论文：Xu et al., <em>WizardLM: Empowering Large Language Models to Follow Complex Instructions</em>, 2023</li>
+<li>论文：Lambert et al., <em>Tülu 3 Technical Report</em>, 2024（最详尽的公开 SFT 配方）</li>
+<li>工具：<code>datatrove</code> (HuggingFace)，工业级数据流水线框架</li>
+<li>工具：<code>fasttext-langdetect</code>，语言识别</li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/03-sft/01-sft-theory.html"><div class="direction">← 上一节</div><div class="title">3.1 SFT 的目标与损失</div></a>
+<a class="next" href="../../docs/03-sft/03-trl-sft-walkthrough.html"><div class="direction">下一节 →</div><div class="title">3.3 代码剖析：TRL SFTTrainer</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

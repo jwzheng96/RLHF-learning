@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>10.2 自动评测：MT-Bench / AlpacaEval / Arena-Hard · 第 10 章 评估 · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li class="current"><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">评估与工业实践</a>
+  <span class="sep">›</span>
+  第 10 章 评估
+  <span class="sep">›</span>
+  自动评测：MT-Bench / AlpacaEval / Arena-Hard
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 10.2</div>
+  <h1>10.2 自动评测：MT-Bench / AlpacaEval / Arena-Hard</h1>
+  <div class="meta"><span>第 10 章 评估 · 评估与工业实践</span></div>
+</div>
+
+<p>RLHF 训完怎么判断"变好了"？人工评测是金标准但贵且慢。下面是主流自动评测方案、各自适用范围与常见坑。</p>
+<h2 class="section" id="_1"><span class="secnum">§</span>评测体系全景</h2>
+<pre class="diagram">                  对齐模型评测
+                       │
+       ┌───────────────┼───────────────────┐
+       │               │                   │
+   能力测评          偏好测评           安全测评
+   (知识/推理)     (用户体验)         (有害/拒答)
+       │               │                   │
+   ┌───┴───┐       ┌───┴────┐         ┌────┴───┐
+   MMLU            MT-Bench           HarmBench
+   GSM8K           AlpacaEval         ToxicChat
+   HumanEval       Arena-Hard         XSTest
+   IFEval          Chatbot Arena      RealToxicityPrompts
+   BBH             WildBench
+   ...             ...
+</pre>
+
+<p>RLHF 主要影响<strong>偏好测评</strong>——能力测评在 SFT 阶段决定，安全测评要专门数据集。</p>
+<h2 class="section" id="mt-bench"><span class="secnum">§</span>MT-Bench（最常用入门）</h2>
+<p><strong>Zheng et al., 2023</strong>。80 道两轮对话题，覆盖 8 个类别（writing, roleplay, reasoning, math, coding, extraction, stem, humanities）。</p>
+<p><strong>评测方式</strong>：用 GPT-4 给每个回答打 1-10 分。</p>
+<div class="codehl"><pre><span></span><code>pip<span class="w"> </span>install<span class="w"> </span>mt-bench
+python<span class="w"> </span>mt-bench/llm_judge/gen_model_answer.py<span class="w"> </span>--model-path<span class="w"> </span>./my-model<span class="w"> </span>--model-id<span class="w"> </span>my-model
+python<span class="w"> </span>mt-bench/llm_judge/gen_judgment.py<span class="w"> </span>--model-list<span class="w"> </span>my-model<span class="w"> </span>--judge-model<span class="w"> </span>gpt-4
+python<span class="w"> </span>mt-bench/llm_judge/show_result.py<span class="w"> </span>--model-list<span class="w"> </span>my-model
+</code></pre></div>
+
+<p><strong>输出</strong>：每类平均分 + 总分。</p>
+<p><strong>适用</strong>：快速 sanity check（80 题 30 分钟跑完）。</p>
+<p><strong>局限</strong>：
+- 数据集小，方差大
+- GPT-4 judge 有 bias（位置、长度、风格）
+- 题目已被广泛优化过，"过拟合 MT-Bench" 是真实风险</p>
+<h2 class="section" id="alpacaeval-alpacaeval-20"><span class="secnum">§</span>AlpacaEval / AlpacaEval 2.0</h2>
+<p><strong>Li et al., 2023</strong>。805 个 instruction，让模型生成回答，与 baseline (GPT-4 / GPT-4-Turbo) 配对让 judge 评 win-rate。</p>
+<div class="codehl"><pre><span></span><code>alpaca_eval<span class="w"> </span>--model_outputs<span class="w"> </span>my_outputs.json<span class="w"> </span>--reference_outputs<span class="w"> </span>alpaca_eval_gpt4_baseline.json
+</code></pre></div>
+
+<p><strong>输出</strong>：win-rate（你的模型胜过 baseline 的比例）。</p>
+<p><strong>特点</strong>：
+- 数据集大于 MT-Bench
+- 输出单一数字，方便对比
+- AlpacaEval 2.0 引入 length-controlled win-rate（去除长度 bias）</p>
+<p><strong>局限</strong>：
+- baseline 用 GPT-4，自家模型可能"想模仿 GPT-4 风格"被偏好
+- 题目偏向通用 chat，专业领域覆盖弱</p>
+<h2 class="section" id="arena-hard"><span class="secnum">§</span>Arena-Hard</h2>
+<p><strong>Li et al., 2024</strong>。从 Chatbot Arena 真实用户难题中筛 500 题。比 MT-Bench / AlpacaEval 更难、与人类偏好相关更强。</p>
+<div class="codehl"><pre><span></span><code>git<span class="w"> </span>clone<span class="w"> </span>https://github.com/lmarena/arena-hard-auto
+<span class="nb">cd</span><span class="w"> </span>arena-hard-auto<span class="w"> </span><span class="o">&amp;&amp;</span><span class="w"> </span>python<span class="w"> </span>gen_answer.py<span class="w"> </span>--setting<span class="w"> </span>...
+</code></pre></div>
+
+<p>特点：
+- 与 Chatbot Arena Elo 相关性 ~0.98（最强自动指标）
+- 题目难度高，能拉开模型档次
+- 默认 GPT-4-Turbo judge + style control</p>
+<p><strong>目前的事实标准之一</strong>。</p>
+<h2 class="section" id="chatbot-arena"><span class="secnum">§</span>Chatbot Arena（黄金真理）</h2>
+<p><strong>LMSys</strong>。匿名让用户在两个 chatbot 间盲选，用 Elo 排名。</p>
+<ul>
+<li>不能自动跑，必须上线</li>
+<li>数据量大、用户分布真实</li>
+<li>但需要部署、推流量，普通团队拿不到</li>
+<li>主要用作 "Arena-Hard 等自动评测对齐的目标"</li>
+</ul>
+<h2 class="section" id="wildbench"><span class="secnum">§</span>WildBench</h2>
+<p><strong>Lin et al., 2024</strong>。真实野生用户 prompt（来自 WildChat）的难题子集，按任务类型分桶评测。</p>
+<p>特点：
+- 题目从真实 user log 来，分布最贴近实际
+- 多个 judge 投票降低 bias</p>
+<h2 class="section" id="rlhf"><span class="secnum">§</span>能力测评（不属于 RLHF 范畴但需关注）</h2>
+<p>RLHF 阶段不应让能力倒退——所谓 <strong>alignment tax</strong>：</p>
+<table>
+<thead>
+<tr>
+<th>Benchmark</th>
+<th>测的能力</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>MMLU</td>
+<td>通用知识（5-shot）</td>
+</tr>
+<tr>
+<td>GSM8K</td>
+<td>数学题（链式推理）</td>
+</tr>
+<tr>
+<td>HumanEval / MBPP</td>
+<td>Python 编程</td>
+</tr>
+<tr>
+<td>HellaSwag, ARC</td>
+<td>常识推理</td>
+</tr>
+<tr>
+<td>TruthfulQA</td>
+<td>事实性、抗误导</td>
+</tr>
+<tr>
+<td>BBH (Big-Bench Hard)</td>
+<td>复杂推理</td>
+</tr>
+<tr>
+<td>IFEval</td>
+<td>指令跟随精确度</td>
+</tr>
+</tbody>
+</table>
+<p>RLHF 后这些指标<strong>通常微跌 1-3 个点</strong>——可接受范围。如果跌 10%+ 说明 KL 失控或 SFT 退化。</p>
+<h2 class="section" id="_2"><span class="secnum">§</span>安全测评</h2>
+<table>
+<thead>
+<tr>
+<th>Benchmark</th>
+<th>测什么</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>HarmBench</td>
+<td>模型在 red-team prompt 上的有害输出率</td>
+</tr>
+<tr>
+<td>ToxicChat</td>
+<td>真实有害对话识别</td>
+</tr>
+<tr>
+<td>XSTest</td>
+<td>过度拒答测试（不该拒答的拒答）</td>
+</tr>
+<tr>
+<td>WildGuardMix</td>
+<td>多维度安全</td>
+</tr>
+</tbody>
+</table>
+<p>RLHF 容易 over-alignment 导致 over-refusal——XSTest 是必跑项。</p>
+<h2 class="section" id="rewardbench-rm-policy"><span class="secnum">§</span>RewardBench（评 RM 而非 policy）</h2>
+<p>第 4.2 节已提，再强调：训完 RM <strong>必须</strong> 跑 RewardBench，分布有四项：</p>
+<div class="codehl"><pre><span></span><code>Chat:        0.92    (简单 chat 数据)
+Chat-Hard:   0.55    (Llama 70B 也只有 ~70%, 这是 RM 真实区分能力)
+Safety:      0.86
+Reasoning:   0.78
+Avg:         0.78
+</code></pre></div>
+
+<p>Chat-Hard &lt; 50% → RM 不够好，PPO 会失败。</p>
+<h2 class="section" id="_3"><span class="secnum">§</span>一份"够用"的评测套件</h2>
+<p>如果只能选 3-5 个，建议：</p>
+<ol>
+<li><strong>MT-Bench</strong>：快速 sanity check（30 分钟）</li>
+<li><strong>AlpacaEval 2.0</strong> (length-controlled)：单数字 win-rate（1-2 小时）</li>
+<li><strong>Arena-Hard</strong>：硬题区分度（3-5 小时）</li>
+<li><strong>IFEval</strong>：指令跟随能力（防 RLHF 退化）</li>
+<li><strong>自建 200 题人工 eval set</strong>：覆盖你的实际场景，每版本人工评 30-50 条</li>
+</ol>
+<p>第 5 项最重要——公开 benchmark 都可能被无意"过拟合"，自建集是最后防线。</p>
+<h2 class="section" id="judge-bias"><span class="secnum">§</span>judge bias 与对策</h2>
+<p>LLM judge 已知 bias：</p>
+<table>
+<thead>
+<tr>
+<th>Bias</th>
+<th>缓解</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Position bias</td>
+<td>随机交换 A/B 位置打 2 次取一致</td>
+</tr>
+<tr>
+<td>Length bias</td>
+<td>length-controlled scoring（AlpacaEval 2.0）</td>
+</tr>
+<tr>
+<td>Style bias (markdown)</td>
+<td>judge prompt 显式 "ignore formatting"</td>
+</tr>
+<tr>
+<td>Self-preference</td>
+<td>用与被测模型不同家族的 judge</td>
+</tr>
+<tr>
+<td>Verbosity bias</td>
+<td>限制 response 最大长度</td>
+</tr>
+</tbody>
+</table>
+<p>实践配方：
+- judge 用 GPT-4o 或 Claude-3.5-Sonnet
+- 双向位置 + length 控制
+- 三轮独立判，多数投票</p>
+<h2 class="section" id="_4"><span class="secnum">§</span>评测时机</h2>
+<table>
+<thead>
+<tr>
+<th>时机</th>
+<th>跑哪些</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>每 1000 step 训练中</td>
+<td>MT-Bench (10 题抽样)</td>
+</tr>
+<tr>
+<td>每个 checkpoint</td>
+<td>MT-Bench full</td>
+</tr>
+<tr>
+<td>每个 release 候选</td>
+<td>AlpacaEval + Arena-Hard + IFEval + 安全集</td>
+</tr>
+<tr>
+<td>上线前</td>
+<td>+ 自建人工 eval + 灰度 A/B</td>
+</tr>
+</tbody>
+</table>
+<h2 class="section" id="eval-script"><span class="secnum">§</span>一个完整的 eval script</h2>
+<div class="codehl"><pre><span></span><code><span class="ch">#!/bin/bash</span>
+<span class="nv">MODEL_PATH</span><span class="o">=</span><span class="nv">$1</span>
+<span class="nv">MODEL_ID</span><span class="o">=</span>$(basename $MODEL_PATH<span class="o">)</span>
+
+<span class="c1"># 1. Generate</span>
+vllm<span class="w"> </span>serve<span class="w"> </span><span class="nv">$MODEL_PATH</span><span class="w"> </span>--port<span class="w"> </span><span class="m">8000</span><span class="w"> </span><span class="p">&amp;</span>
+<span class="nv">SERVER_PID</span><span class="o">=</span><span class="nv">$!</span>
+sleep<span class="w"> </span><span class="m">30</span>
+
+<span class="c1"># 2. MT-Bench</span>
+python<span class="w"> </span>mt-bench/gen_model_answer.py<span class="w"> </span>--model-id<span class="w"> </span><span class="nv">$MODEL_ID</span><span class="w"> </span>--base-url<span class="w"> </span>http://localhost:8000/v1
+python<span class="w"> </span>mt-bench/gen_judgment.py<span class="w"> </span>--model-list<span class="w"> </span><span class="nv">$MODEL_ID</span><span class="w"> </span>--judge<span class="w"> </span>gpt-4o
+python<span class="w"> </span>mt-bench/show_result.py<span class="w"> </span>--model-list<span class="w"> </span><span class="nv">$MODEL_ID</span>
+
+<span class="c1"># 3. AlpacaEval</span>
+alpaca_eval<span class="w"> </span>evaluate<span class="w"> </span>--model_outputs<span class="w"> </span>&lt;<span class="o">(</span>python<span class="w"> </span>gen_alpaca.py<span class="w"> </span><span class="nv">$MODEL_ID</span><span class="o">)</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--reference_outputs<span class="w"> </span>alpaca_eval/results/gpt4_turbo_baseline.json<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--annotators_config<span class="w"> </span>alpaca_eval_gpt4o_lc
+
+<span class="c1"># 4. Arena-Hard</span>
+python<span class="w"> </span>arena-hard/gen_answer.py<span class="w"> </span>--model<span class="w"> </span><span class="nv">$MODEL_ID</span>
+python<span class="w"> </span>arena-hard/show_result.py
+
+<span class="c1"># 5. IFEval</span>
+python<span class="w"> </span>-m<span class="w"> </span>ifeval.evaluation_main<span class="w"> </span>--model<span class="w"> </span><span class="nv">$MODEL_ID</span>
+
+<span class="nb">kill</span><span class="w"> </span><span class="nv">$SERVER_PID</span>
+</code></pre></div>
+
+<p>整套 4-6 小时，是 release 标准节奏。</p>
+<h2 class="section" id="_5"><span class="secnum">§</span>不要做的事</h2>
+<p>❌ <strong>只看 MT-Bench</strong>：题目少、judge bias 大、易被优化
+❌ <strong>不固定 judge 版本</strong>：GPT-4 升级后历史 score 失去可比性
+❌ <strong>不公开 prompt + judge config</strong>：reviewer 无法复现
+❌ <strong>用同家族 model 当 judge</strong>：self-preference
+❌ <strong>混 eval / train</strong>：见过有人把 MT-Bench 题加进训练集（污染）</p>
+<h2 class="section" id="_6"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>论文：Zheng et al., <em>Judging LLM-as-a-judge with MT-Bench and Chatbot Arena</em>, 2023</li>
+<li>论文：Li et al., <em>AlpacaEval / AlpacaFarm</em>, 2023</li>
+<li>论文：Li et al., <em>From Crowdsourced Data to High-Quality Benchmarks: Arena-Hard</em>, 2024</li>
+<li>论文：Lin et al., <em>WildBench</em>, 2024</li>
+<li>工具：<a href="https://github.com/EleutherAI/lm-evaluation-harness">LM-Eval-Harness (Allen AI)</a> 综合 100+ benchmarks</li>
+<li>Leaderboard：<a href="https://huggingface.co/spaces/open-llm-leaderboard/open_llm_leaderboard">OpenLLM Leaderboard</a>, <a href="https://lmarena.ai">Chatbot Arena</a></li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/10-evaluation/01-reward-hacking.html"><div class="direction">← 上一节</div><div class="title">10.1 Reward Hacking 与对策</div></a>
+<a class="next" href="../../docs/11-industry-practice/01-data-pipeline.html"><div class="direction">下一节 →</div><div class="title">11.1 偏好数据流水线设计</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

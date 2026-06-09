@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>4.3 代码剖析：TRL RewardTrainer · 第 4 章 Reward Modeling · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li class="current"><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">三阶段范式</a>
+  <span class="sep">›</span>
+  第 4 章 Reward Modeling
+  <span class="sep">›</span>
+  代码剖析：TRL RewardTrainer
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 4.3</div>
+  <h1>4.3 代码剖析：TRL RewardTrainer</h1>
+  <div class="meta"><span>第 4 章 Reward Modeling · 三阶段范式</span></div>
+</div>
+
+<p>本节通读 <a href="https://github.com/huggingface/trl/blob/v0.12.0/trl/trainer/reward_trainer.py"><code>trl/trainer/reward_trainer.py</code></a>，并演示如何在 <code>UltraFeedback</code> 上跑出一个能用的 RM。</p>
+<h2 class="section" id="_1"><span class="secnum">§</span>入口</h2>
+<div class="codehl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">trl</span><span class="w"> </span><span class="kn">import</span> <span class="n">RewardTrainer</span><span class="p">,</span> <span class="n">RewardConfig</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoModelForSequenceClassification</span><span class="p">,</span> <span class="n">AutoTokenizer</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_dataset</span>
+
+<span class="n">tok</span> <span class="o">=</span> <span class="n">AutoTokenizer</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">&quot;Qwen/Qwen2.5-0.5B&quot;</span><span class="p">)</span>
+<span class="k">if</span> <span class="n">tok</span><span class="o">.</span><span class="n">pad_token</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">tok</span><span class="o">.</span><span class="n">pad_token</span> <span class="o">=</span> <span class="n">tok</span><span class="o">.</span><span class="n">eos_token</span>
+
+<span class="n">model</span> <span class="o">=</span> <span class="n">AutoModelForSequenceClassification</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span>
+    <span class="s2">&quot;Qwen/Qwen2.5-0.5B&quot;</span><span class="p">,</span> <span class="n">num_labels</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span> <span class="n">torch_dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span>
+<span class="p">)</span>
+<span class="n">model</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">pad_token_id</span> <span class="o">=</span> <span class="n">tok</span><span class="o">.</span><span class="n">pad_token_id</span>
+
+<span class="n">ds</span> <span class="o">=</span> <span class="n">load_dataset</span><span class="p">(</span><span class="s2">&quot;HuggingFaceH4/ultrafeedback_binarized&quot;</span><span class="p">,</span> <span class="n">split</span><span class="o">=</span><span class="s2">&quot;train_prefs&quot;</span><span class="p">)</span>
+
+<span class="n">config</span> <span class="o">=</span> <span class="n">RewardConfig</span><span class="p">(</span>
+    <span class="n">output_dir</span><span class="o">=</span><span class="s2">&quot;./rm-qwen-0.5b&quot;</span><span class="p">,</span>
+    <span class="n">num_train_epochs</span><span class="o">=</span><span class="mi">1</span><span class="p">,</span>
+    <span class="n">per_device_train_batch_size</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+    <span class="n">gradient_accumulation_steps</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
+    <span class="n">learning_rate</span><span class="o">=</span><span class="mf">5e-6</span><span class="p">,</span>
+    <span class="n">bf16</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">max_length</span><span class="o">=</span><span class="mi">2048</span><span class="p">,</span>
+    <span class="n">remove_unused_columns</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span>
+    <span class="n">eval_strategy</span><span class="o">=</span><span class="s2">&quot;steps&quot;</span><span class="p">,</span>
+    <span class="n">eval_steps</span><span class="o">=</span><span class="mi">500</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="n">trainer</span> <span class="o">=</span> <span class="n">RewardTrainer</span><span class="p">(</span>
+    <span class="n">model</span><span class="o">=</span><span class="n">model</span><span class="p">,</span>
+    <span class="n">args</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
+    <span class="n">train_dataset</span><span class="o">=</span><span class="n">ds</span><span class="p">,</span>
+    <span class="n">processing_class</span><span class="o">=</span><span class="n">tok</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">trainer</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+</code></pre></div>
+
+<p>数据集字段约定（TRL 0.12+）：每条样本必须有 <code>chosen</code> 和 <code>rejected</code> 两列，可以是字符串（已渲染好 chat template）或 message list。</p>
+<h2 class="section" id="collatorrewarddatacollatorwithpadding"><span class="secnum">§</span>数据 collator：<code>RewardDataCollatorWithPadding</code></h2>
+<p>源码位置：<code>trl/trainer/utils.py</code>。核心做的事：</p>
+<div class="codehl"><pre><span></span><code><span class="c1"># 简化版</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">RewardDataCollatorWithPadding</span><span class="p">:</span>
+    <span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">features</span><span class="p">):</span>
+        <span class="n">chosen_features</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="n">rejected_features</span> <span class="o">=</span> <span class="p">[]</span>
+        <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="n">features</span><span class="p">:</span>
+            <span class="n">chosen_features</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+                <span class="s2">&quot;input_ids&quot;</span><span class="p">:</span> <span class="n">f</span><span class="p">[</span><span class="s2">&quot;chosen_input_ids&quot;</span><span class="p">],</span>
+                <span class="s2">&quot;attention_mask&quot;</span><span class="p">:</span> <span class="n">f</span><span class="p">[</span><span class="s2">&quot;chosen_attention_mask&quot;</span><span class="p">],</span>
+            <span class="p">})</span>
+            <span class="n">rejected_features</span><span class="o">.</span><span class="n">append</span><span class="p">({</span>
+                <span class="s2">&quot;input_ids&quot;</span><span class="p">:</span> <span class="n">f</span><span class="p">[</span><span class="s2">&quot;rejected_input_ids&quot;</span><span class="p">],</span>
+                <span class="s2">&quot;attention_mask&quot;</span><span class="p">:</span> <span class="n">f</span><span class="p">[</span><span class="s2">&quot;rejected_attention_mask&quot;</span><span class="p">],</span>
+            <span class="p">})</span>
+        <span class="n">batch_chosen</span>   <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tokenizer</span><span class="o">.</span><span class="n">pad</span><span class="p">(</span><span class="n">chosen_features</span><span class="p">,</span>   <span class="n">return_tensors</span><span class="o">=</span><span class="s2">&quot;pt&quot;</span><span class="p">)</span>
+        <span class="n">batch_rejected</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tokenizer</span><span class="o">.</span><span class="n">pad</span><span class="p">(</span><span class="n">rejected_features</span><span class="p">,</span> <span class="n">return_tensors</span><span class="o">=</span><span class="s2">&quot;pt&quot;</span><span class="p">)</span>
+        <span class="k">return</span> <span class="p">{</span>
+            <span class="s2">&quot;input_ids_chosen&quot;</span><span class="p">:</span>      <span class="n">batch_chosen</span><span class="p">[</span><span class="s2">&quot;input_ids&quot;</span><span class="p">],</span>
+            <span class="s2">&quot;attention_mask_chosen&quot;</span><span class="p">:</span> <span class="n">batch_chosen</span><span class="p">[</span><span class="s2">&quot;attention_mask&quot;</span><span class="p">],</span>
+            <span class="s2">&quot;input_ids_rejected&quot;</span><span class="p">:</span>    <span class="n">batch_rejected</span><span class="p">[</span><span class="s2">&quot;input_ids&quot;</span><span class="p">],</span>
+            <span class="s2">&quot;attention_mask_rejected&quot;</span><span class="p">:</span> <span class="n">batch_rejected</span><span class="p">[</span><span class="s2">&quot;attention_mask&quot;</span><span class="p">],</span>
+            <span class="s2">&quot;return_loss&quot;</span><span class="p">:</span> <span class="kc">True</span><span class="p">,</span>
+        <span class="p">}</span>
+</code></pre></div>
+
+<p>注意：<strong>chosen 与 rejected 单独 pad</strong>。它们长度通常不同（rejected 可能更长或更短），所以分两个 batch 处理，最后送 model 两次。</p>
+<h2 class="section" id="lossrewardtrainercompute_loss"><span class="secnum">§</span>Loss：<code>RewardTrainer.compute_loss</code></h2>
+<p>源码核心（精简）：</p>
+<div class="codehl"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">compute_loss</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">inputs</span><span class="p">,</span> <span class="n">return_outputs</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">num_items_in_batch</span><span class="o">=</span><span class="kc">None</span><span class="p">):</span>
+    <span class="n">rewards_chosen</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span>
+        <span class="n">input_ids</span><span class="o">=</span><span class="n">inputs</span><span class="p">[</span><span class="s2">&quot;input_ids_chosen&quot;</span><span class="p">],</span>
+        <span class="n">attention_mask</span><span class="o">=</span><span class="n">inputs</span><span class="p">[</span><span class="s2">&quot;attention_mask_chosen&quot;</span><span class="p">],</span>
+    <span class="p">)[</span><span class="s2">&quot;logits&quot;</span><span class="p">]</span>
+
+    <span class="n">rewards_rejected</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span>
+        <span class="n">input_ids</span><span class="o">=</span><span class="n">inputs</span><span class="p">[</span><span class="s2">&quot;input_ids_rejected&quot;</span><span class="p">],</span>
+        <span class="n">attention_mask</span><span class="o">=</span><span class="n">inputs</span><span class="p">[</span><span class="s2">&quot;attention_mask_rejected&quot;</span><span class="p">],</span>
+    <span class="p">)[</span><span class="s2">&quot;logits&quot;</span><span class="p">]</span>
+
+    <span class="k">if</span> <span class="s2">&quot;margin&quot;</span> <span class="ow">in</span> <span class="n">inputs</span><span class="p">:</span>
+        <span class="n">loss</span> <span class="o">=</span> <span class="o">-</span><span class="n">F</span><span class="o">.</span><span class="n">logsigmoid</span><span class="p">(</span><span class="n">rewards_chosen</span> <span class="o">-</span> <span class="n">rewards_rejected</span> <span class="o">-</span> <span class="n">inputs</span><span class="p">[</span><span class="s2">&quot;margin&quot;</span><span class="p">])</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">loss</span> <span class="o">=</span> <span class="o">-</span><span class="n">F</span><span class="o">.</span><span class="n">logsigmoid</span><span class="p">(</span><span class="n">rewards_chosen</span> <span class="o">-</span> <span class="n">rewards_rejected</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+
+    <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="o">.</span><span class="n">center_rewards_coefficient</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="c1"># 把 reward 中心化（让训练后 mean ≈ 0）</span>
+        <span class="n">loss</span> <span class="o">=</span> <span class="n">loss</span> <span class="o">+</span> <span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="o">.</span><span class="n">center_rewards_coefficient</span> <span class="o">*</span> \
+               <span class="p">((</span><span class="n">rewards_chosen</span> <span class="o">+</span> <span class="n">rewards_rejected</span><span class="p">)</span> <span class="o">**</span> <span class="mi">2</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+
+    <span class="k">if</span> <span class="n">return_outputs</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">loss</span><span class="p">,</span> <span class="p">{</span><span class="s2">&quot;rewards_chosen&quot;</span><span class="p">:</span> <span class="n">rewards_chosen</span><span class="p">,</span> <span class="s2">&quot;rewards_rejected&quot;</span><span class="p">:</span> <span class="n">rewards_rejected</span><span class="p">}</span>
+    <span class="k">return</span> <span class="n">loss</span>
+</code></pre></div>
+
+<p>三件事：
+1. <strong>两次前向</strong>：分别拿 chosen 和 rejected 的 logits（即 scalar reward）。
+2. <strong>BT loss</strong>：<code>-logsigmoid(r_c - r_l)</code>。
+3. <strong>可选 centering</strong>：<code>center_rewards_coefficient</code> 加一项 <code>(r_c + r_l)^2</code>，让训练后 reward 分布以 0 为中心。这是 TRL 在 LLaMA-2 论文之后引入的 trick——便于 PPO 阶段的 advantage 标准化。</p>
+<h2 class="section" id="tokenize"><span class="secnum">§</span>数据预处理：自动 tokenize</h2>
+<p><code>RewardTrainer</code> 在 <code>_prepare_dataset</code> 里自动把 <code>chosen</code> / <code>rejected</code> 字段 tokenize：</p>
+<div class="codehl"><pre><span></span><code><span class="c1"># 简化版</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">_tokenize</span><span class="p">(</span><span class="n">batch</span><span class="p">,</span> <span class="n">tokenizer</span><span class="p">,</span> <span class="n">max_length</span><span class="p">):</span>
+    <span class="n">new_examples</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">&quot;input_ids_chosen&quot;</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">&quot;attention_mask_chosen&quot;</span><span class="p">:</span> <span class="p">[],</span>
+        <span class="s2">&quot;input_ids_rejected&quot;</span><span class="p">:</span> <span class="p">[],</span> <span class="s2">&quot;attention_mask_rejected&quot;</span><span class="p">:</span> <span class="p">[],</span>
+    <span class="p">}</span>
+    <span class="k">for</span> <span class="n">chosen</span><span class="p">,</span> <span class="n">rejected</span> <span class="ow">in</span> <span class="nb">zip</span><span class="p">(</span><span class="n">batch</span><span class="p">[</span><span class="s2">&quot;chosen&quot;</span><span class="p">],</span> <span class="n">batch</span><span class="p">[</span><span class="s2">&quot;rejected&quot;</span><span class="p">]):</span>
+        <span class="n">tokenized_c</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="p">(</span><span class="n">chosen</span><span class="p">,</span> <span class="n">truncation</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">max_length</span><span class="o">=</span><span class="n">max_length</span><span class="p">)</span>
+        <span class="n">tokenized_r</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="p">(</span><span class="n">rejected</span><span class="p">,</span> <span class="n">truncation</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">max_length</span><span class="o">=</span><span class="n">max_length</span><span class="p">)</span>
+        <span class="n">new_examples</span><span class="p">[</span><span class="s2">&quot;input_ids_chosen&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">tokenized_c</span><span class="p">[</span><span class="s2">&quot;input_ids&quot;</span><span class="p">])</span>
+        <span class="n">new_examples</span><span class="p">[</span><span class="s2">&quot;attention_mask_chosen&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">tokenized_c</span><span class="p">[</span><span class="s2">&quot;attention_mask&quot;</span><span class="p">])</span>
+        <span class="n">new_examples</span><span class="p">[</span><span class="s2">&quot;input_ids_rejected&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">tokenized_r</span><span class="p">[</span><span class="s2">&quot;input_ids&quot;</span><span class="p">])</span>
+        <span class="n">new_examples</span><span class="p">[</span><span class="s2">&quot;attention_mask_rejected&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">tokenized_r</span><span class="p">[</span><span class="s2">&quot;attention_mask&quot;</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">new_examples</span>
+</code></pre></div>
+
+<p>如果 <code>chosen</code> / <code>rejected</code> 是 message list，TRL 会先调 <code>apply_chat_template</code> 渲染。</p>
+<h2 class="section" id="_2"><span class="secnum">§</span>关键超参对应表</h2>
+<table>
+<thead>
+<tr>
+<th><code>RewardConfig</code> 字段</th>
+<th>默认</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>max_length</code></td>
+<td>None</td>
+<td>序列最大长度。<strong>必须设</strong>，否则长样本爆显存</td>
+</tr>
+<tr>
+<td><code>center_rewards_coefficient</code></td>
+<td>None</td>
+<td>reward 中心化系数。建议 0.01</td>
+</tr>
+<tr>
+<td><code>dataset_num_proc</code></td>
+<td>None</td>
+<td>数据预处理并行数，加速 tokenize</td>
+</tr>
+<tr>
+<td><code>disable_dropout</code></td>
+<td>True</td>
+<td>强制关闭 dropout，更稳定</td>
+</tr>
+<tr>
+<td><code>remove_unused_columns</code></td>
+<td>False</td>
+<td><strong>必须 False</strong>，TRL 需要 chosen/rejected 列</td>
+</tr>
+</tbody>
+</table>
+<p><code>disable_dropout=True</code> 这一项的设计有趣——RM 本质是分类器但训练量很小，dropout 会引入随机性导致 loss 噪声大。关掉是经验之选。</p>
+<h2 class="section" id="_3"><span class="secnum">§</span>监控与评估</h2>
+<p><code>RewardTrainer.evaluate</code> 默认计算：</p>
+<ul>
+<li><code>eval/accuracy = mean(r_chosen &gt; r_rejected)</code></li>
+<li><code>eval/loss</code></li>
+<li><code>eval/rewards/margin = mean(r_chosen - r_rejected)</code></li>
+<li><code>eval/rewards/chosen</code>, <code>eval/rewards/rejected</code></li>
+</ul>
+<p>TensorBoard / W&amp;B 应该看到：</p>
+<pre class="diagram">train/loss          ↓ 平稳下降
+eval/accuracy       ↑ 70-80% 后趋稳
+eval/margin         ↑ 0.5 → 2.0 范围
+train/rewards/chosen   逐渐与 rejected 拉开
+</pre>
+
+<p><strong>警告信号</strong>：
+- accuracy 在 90%+ 但 PPO 后效果差 → 过拟合
+- margin 飙到 10+ → reward scaling 失控，PPO 会爆
+- chosen reward 大幅负数而 rejected 大幅正数 → label 反了（真有人犯过这错）</p>
+<h2 class="section" id="rewardbench"><span class="secnum">§</span>评估在 RewardBench</h2>
+<div class="codehl"><pre><span></span><code><span class="c1"># 假设你训好了 ./rm-qwen-0.5b</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
+<span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">([</span><span class="s2">&quot;rewardbench&quot;</span><span class="p">,</span> <span class="s2">&quot;--model&quot;</span><span class="p">,</span> <span class="s2">&quot;./rm-qwen-0.5b&quot;</span><span class="p">,</span> <span class="s2">&quot;--batch_size&quot;</span><span class="p">,</span> <span class="s2">&quot;4&quot;</span><span class="p">])</span>
+</code></pre></div>
+
+<p>输出会落到 <code>./results/rewardbench/&lt;run-name&gt;/results.json</code>。</p>
+<h2 class="section" id="bugpad_token_id"><span class="secnum">§</span>一个常见 bug：pad_token_id 未设</h2>
+<pre class="diagram">model.config.pad_token_id = tok.pad_token_id   # ← 必须做
+</pre>
+
+<p><code>AutoModelForSequenceClassification</code> 用 <code>pad_token_id</code> 找最后一个非 pad 位置作为 pooling 位置。如果没设（很多 Qwen / Llama tokenizer 默认无 pad token），它会 fallback 到 <code>eos_token_id</code> 或最后一个位置——多数情况能跑但<strong>得到的 reward 实际是 token 0 的</strong>，全乱套。</p>
+<p>正确做法：</p>
+<div class="codehl"><pre><span></span><code><span class="k">if</span> <span class="n">tok</span><span class="o">.</span><span class="n">pad_token</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+    <span class="n">tok</span><span class="o">.</span><span class="n">pad_token</span> <span class="o">=</span> <span class="n">tok</span><span class="o">.</span><span class="n">eos_token</span>
+    <span class="n">tok</span><span class="o">.</span><span class="n">pad_token_id</span> <span class="o">=</span> <span class="n">tok</span><span class="o">.</span><span class="n">eos_token_id</span>
+<span class="n">model</span><span class="o">.</span><span class="n">config</span><span class="o">.</span><span class="n">pad_token_id</span> <span class="o">=</span> <span class="n">tok</span><span class="o">.</span><span class="n">pad_token_id</span>
+</code></pre></div>
+
+<h2 class="section" id="lora-rm"><span class="secnum">§</span>LoRA 训 RM</h2>
+<p>完全可以，且推荐——RM 训练量小，LoRA 几乎没有 quality drop。</p>
+<pre class="diagram">from peft import LoraConfig
+peft_config = LoraConfig(
+    r=32, lora_alpha=64, lora_dropout=0.05,
+    target_modules=[&quot;q_proj&quot;, &quot;k_proj&quot;, &quot;v_proj&quot;, &quot;o_proj&quot;],
+    modules_to_save=[&quot;score&quot;],         # ← 关键，score head 必须全参训
+    task_type=&quot;SEQ_CLS&quot;,
+)
+trainer = RewardTrainer(..., peft_config=peft_config)
+</pre>
+
+<p>注意 <code>modules_to_save=["score"]</code>——score head 是新增的，必须完整训练，不能用 LoRA 包。</p>
+<h2 class="section" id="ppo"><span class="secnum">§</span>与 PPO 的对接</h2>
+<p>训完 RM 怎么用？最简单的方法是在 PPO 阶段 load 它：</p>
+<div class="codehl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">trl</span><span class="w"> </span><span class="kn">import</span> <span class="n">PPOConfig</span><span class="p">,</span> <span class="n">PPOTrainer</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoModelForSequenceClassification</span>
+
+<span class="n">reward_model</span> <span class="o">=</span> <span class="n">AutoModelForSequenceClassification</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span>
+    <span class="s2">&quot;./rm-qwen-0.5b&quot;</span><span class="p">,</span> <span class="n">torch_dtype</span><span class="o">=</span><span class="n">torch</span><span class="o">.</span><span class="n">bfloat16</span>
+<span class="p">)</span><span class="o">.</span><span class="n">cuda</span><span class="p">()</span><span class="o">.</span><span class="n">eval</span><span class="p">()</span>
+
+<span class="c1"># PPO loop 里</span>
+<span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">():</span>
+    <span class="n">scores</span> <span class="o">=</span> <span class="n">reward_model</span><span class="p">(</span><span class="n">input_ids</span><span class="o">=</span><span class="n">full_seq</span><span class="p">)</span><span class="o">.</span><span class="n">logits</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+</code></pre></div>
+
+<p>OpenRLHF 进一步把 reward model 跑在独立的 Ray actor 上（详见 5.4 / 8.2），训练侧不持有 RM 参数。</p>
+<h2 class="section" id="_4"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>代码：<a href="https://github.com/huggingface/trl/blob/v0.12.0/trl/trainer/reward_trainer.py"><code>trl/trainer/reward_trainer.py</code></a></li>
+<li>代码：<a href="https://github.com/huggingface/trl/blob/v0.12.0/trl/trainer/utils.py"><code>trl/trainer/utils.py:RewardDataCollatorWithPadding</code></a></li>
+<li>文档：<a href="https://huggingface.co/docs/trl/reward_trainer">TRL RewardTrainer 官方文档</a></li>
+<li>论文：Touvron et al., <em>Llama 2: Open Foundation and Fine-Tuned Chat Models</em>, 2023（margin term 出处）</li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/04-reward-modeling/02-preference-data.html"><div class="direction">← 上一节</div><div class="title">4.2 偏好数据的采集与质量控制</div></a>
+<a class="next" href="../../docs/05-ppo/01-ppo-theory.html"><div class="direction">下一节 →</div><div class="title">5.1 从 Policy Gradient 到 PPO</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

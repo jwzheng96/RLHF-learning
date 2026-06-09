@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.2 简史：从 InstructGPT 到 GRPO · 第 1 章 引言 · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li class="current"><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">引言与基础</a>
+  <span class="sep">›</span>
+  第 1 章 引言
+  <span class="sep">›</span>
+  简史：从 InstructGPT 到 GRPO
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 1.2</div>
+  <h1>1.2 简史：从 InstructGPT 到 GRPO</h1>
+  <div class="meta"><span>第 1 章 引言 · 引言与基础</span></div>
+</div>
+
+<h2 class="section" id="_1"><span class="secnum">§</span>时间线</h2>
+<table>
+<thead>
+<tr>
+<th>年份</th>
+<th>工作</th>
+<th>关键贡献</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2017</td>
+<td>Christiano et al. (DeepMind/OpenAI)</td>
+<td>首次提出在 RL 控制任务（Atari、MuJoCo）里用人类偏好替代手工 reward</td>
+</tr>
+<tr>
+<td>2019</td>
+<td>Ziegler et al. (OpenAI)</td>
+<td>把 RLHF 思想搬到语言模型（GPT-2 摘要任务），奠定 KL-penalized PPO 框架</td>
+</tr>
+<tr>
+<td>2020</td>
+<td>Stiennon et al.</td>
+<td>RLHF 在摘要任务上首次显著超过 SFT，引入「Reward Model 训练 → PPO」两阶段</td>
+</tr>
+<tr>
+<td>2022.01</td>
+<td>InstructGPT（Ouyang et al.）</td>
+<td>三阶段 SFT + RM + PPO 范式定型；指令跟随能力出现质变</td>
+</tr>
+<tr>
+<td>2022.11</td>
+<td><strong>ChatGPT</strong> 发布</td>
+<td>RLHF 出圈，全行业开始复现</td>
+</tr>
+<tr>
+<td>2023.04</td>
+<td>DeepSpeed-Chat</td>
+<td>微软开源第一个完整的三阶段 RLHF 训练框架</td>
+</tr>
+<tr>
+<td>2023.05</td>
+<td>DPO（Rafailov et al.）</td>
+<td>证明无需 Reward Model 即可优化同一个 RLHF 目标，工程复杂度断崖式下降</td>
+</tr>
+<tr>
+<td>2023.07</td>
+<td>LLaMA-2（Meta）</td>
+<td>工业级 RLHF 公开实现细节：rejection sampling + PPO，引入两个 RM（helpful/harmless）</td>
+</tr>
+<tr>
+<td>2023.09</td>
+<td>RLAIF（Bai et al.）</td>
+<td>用 LLM 替代人类生成偏好标签，Constitutional AI 思想成型</td>
+</tr>
+<tr>
+<td>2024.02</td>
+<td>GRPO（DeepSeekMath）</td>
+<td>去掉 Critic，用 group baseline 估计 advantage，显著降低 RL 阶段成本</td>
+</tr>
+<tr>
+<td>2024.04</td>
+<td>KTO（Ethayarajh et al.）</td>
+<td>只需单边「好/坏」标签即可对齐，绕开成对偏好数据收集</td>
+</tr>
+<tr>
+<td>2024.05</td>
+<td>SimPO（Meng et al.）</td>
+<td>DPO 的 length-normalized 简化版，去 reference model</td>
+</tr>
+<tr>
+<td>2024.06</td>
+<td>ORPO（Hong &amp; Lee）</td>
+<td>SFT 与偏好优化合并为单阶段</td>
+</tr>
+<tr>
+<td>2024.11</td>
+<td>Tülu-3（Allen AI）</td>
+<td>公开完整 post-training recipe，确立 SFT → DPO → RLVR 的新范式</td>
+</tr>
+<tr>
+<td>2024.12</td>
+<td>DeepSeek-V3 / R1</td>
+<td>GRPO 大规模成功应用，开启 reasoning RLHF（RLVR）时代</td>
+</tr>
+</tbody>
+</table>
+<h2 class="section" id="_2"><span class="secnum">§</span>三条演化主线</h2>
+<p>把上面的时间线拆成三条主线，更容易理解：</p>
+<h3 id="1">主线 1：算法简化（去掉模型）</h3>
+<pre class="diagram">PPO (4 模型: actor + ref + reward + critic)
+   │
+   │ 去 Critic
+   ↓
+GRPO (3 模型: actor + ref + reward)
+   │
+   │ 去 Reward (用偏好对解析)
+   ↓
+DPO (2 模型: actor + ref)
+   │
+   │ 去 Reference
+   ↓
+SimPO / ORPO (1 模型: actor)
+</pre>
+
+<p>每一步去掉一个模型，工程复杂度和显存占用都显著下降。代价是各自的假设变强，对数据质量更敏感。</p>
+<h3 id="2reward">主线 2：信号丰富化（reward 的形态变化）</h3>
+<pre class="diagram">人工写 prompt-response       (Pretrain / SFT)
+    ↓
+人工成对偏好 (chosen vs rejected)   (InstructGPT / DPO)
+    ↓
+LLM 生成偏好 + Constitutional rules  (RLAIF / CAI)
+    ↓
+可验证奖励 (代码执行/数学校验)        (RLVR, DeepSeek-R1)
+    ↓
+过程奖励 (Process Reward Model)      (Math-Shepherd, PRM800K)
+</pre>
+
+<p>reward signal 在从「人类主观判断」一步步变成「机器可验证的客观信号」。这是 reasoning 模型崛起的核心驱动力。</p>
+<h3 id="3">主线 3：基础设施成熟</h3>
+<div class="codehl"><pre><span></span><code>2022: 单机多卡 + DeepSpeed ZeRO        (DeepSpeed-Chat)
+2023: vLLM 分离 rollout 与训练         (TRL + vLLM, OpenRLHF v0.1)
+2024: Ray 编排 + 多角色分离             (OpenRLHF, veRL HybridFlow)
+2024: 异步 rollout / off-policy         (Async PPO, OpenRLHF latest)
+</code></pre></div>
+
+<p>基础设施每升级一层，可训规模就大一个量级。今天 70B 模型上做 PPO 已经不再是问题，瓶颈在数据与评测。</p>
+<h2 class="section" id="ppo"><span class="secnum">§</span>为什么 PPO 没死</h2>
+<p>虽然 DPO 简单很多，但 PPO 在以下场景仍然不可替代：</p>
+<ol>
+<li><strong>可验证奖励（RLVR）</strong>：reward 是代码执行结果或数学校验，无法用偏好对表达；GRPO/PPO 是必经之路。</li>
+<li><strong>在线探索</strong>：DPO 是离线算法，无法在训练中获得新的 response 分布；PPO 是 on-policy 的，可以做 exploration。</li>
+<li><strong>多目标 reward</strong>：safety + helpfulness + 风格 + ... 可以用加权 reward 表达，但用偏好对很难直接编码。</li>
+<li><strong>极致性能</strong>：Anthropic、OpenAI、Google 旗舰模型在最后一公里仍倾向用 PPO 系列。</li>
+</ol>
+<p>PPO（第 5 章）和 DPO 系列（第 6-7 章）因此都仍是必学内容。</p>
+<h2 class="section" id="2026"><span class="secnum">§</span>算法优先级（2026 年视角）</h2>
+<pre class="diagram">必学：  SFT → Reward Model → DPO → GRPO
+选学：  PPO（理解原理，工业上视团队规模）
+进阶：  Iterative DPO, RLVR, Process Reward
+</pre>
+
+<p>DPO 学习曲线最缓、调参最稳、出效果最快，是绝大多数团队从 PPO 切换过去的选择。GRPO 是 reasoning 时代的"新 PPO"。PPO 本身仍是理解全栈的钥匙——多数现代算法都可以看成对 PPO 某一环的简化。</p>
+<h2 class="section" id="_3"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>论文合集（按上面时间线对应）：每个名字在 arXiv 都能直接搜到。</li>
+<li>综述：Kaufmann et al., <em>A Survey of Reinforcement Learning from Human Feedback</em>, 2023</li>
+<li>综述：Wang et al., <em>Reinforcement Learning Enhanced LLMs: A Survey</em>, 2024</li>
+<li>报告：Lambert et al., <em>Tülu 3: Pushing Frontiers in Open Language Model Post-Training</em>, 2024（极佳的产线案例）</li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/01-introduction/01-what-is-rlhf.html"><div class="direction">← 上一节</div><div class="title">1.1 RLHF 是什么、不是什么</div></a>
+<a class="next" href="../../docs/01-introduction/03-prerequisites.html"><div class="direction">下一节 →</div><div class="title">1.3 环境与软件版本说明</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

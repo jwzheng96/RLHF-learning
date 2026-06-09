@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3.3 代码剖析：TRL SFTTrainer · 第 3 章 SFT · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li class="current"><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">三阶段范式</a>
+  <span class="sep">›</span>
+  第 3 章 SFT
+  <span class="sep">›</span>
+  代码剖析：TRL SFTTrainer
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 3.3</div>
+  <h1>3.3 代码剖析：TRL SFTTrainer</h1>
+  <div class="meta"><span>第 3 章 SFT · 三阶段范式</span></div>
+</div>
+
+<p>直接读 <a href="https://github.com/huggingface/trl/blob/v0.12.0/trl/trainer/sft_trainer.py">TRL <code>SFTTrainer</code></a> 的核心实现路径。</p>
+<h2 class="section" id="trl"><span class="secnum">§</span>TRL 的整体结构</h2>
+<p>TRL 的 trainer 都继承自 HuggingFace <code>Trainer</code>，加上 RLHF 特有的步骤：</p>
+<pre class="diagram">HuggingFace Trainer  (训练循环, accelerate, save/load, callbacks)
+       ↓
+SFTTrainer / RewardTrainer / PPOTrainer / DPOTrainer / GRPOTrainer
+       ↓
+TRL-specific data collator / loss / generation
+</pre>
+
+<p><code>SFTTrainer</code> 最薄——主要工作是构造合适的 <code>Dataset</code> 和 <code>DataCollator</code>，loss 完全复用 HF 的 <code>Trainer.compute_loss</code>（其实就是 <code>model(**batch).loss</code>）。</p>
+<h2 class="section" id="_1"><span class="secnum">§</span>入口：实例化</h2>
+<div class="codehl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">trl</span><span class="w"> </span><span class="kn">import</span> <span class="n">SFTTrainer</span><span class="p">,</span> <span class="n">SFTConfig</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_dataset</span>
+
+<span class="n">dataset</span> <span class="o">=</span> <span class="n">load_dataset</span><span class="p">(</span><span class="s2">&quot;HuggingFaceH4/ultrachat_200k&quot;</span><span class="p">,</span> <span class="n">split</span><span class="o">=</span><span class="s2">&quot;train_sft&quot;</span><span class="p">)</span>
+
+<span class="n">config</span> <span class="o">=</span> <span class="n">SFTConfig</span><span class="p">(</span>
+    <span class="n">output_dir</span><span class="o">=</span><span class="s2">&quot;./sft-qwen-0.5b&quot;</span><span class="p">,</span>
+    <span class="n">num_train_epochs</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+    <span class="n">per_device_train_batch_size</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+    <span class="n">gradient_accumulation_steps</span><span class="o">=</span><span class="mi">8</span><span class="p">,</span>
+    <span class="n">learning_rate</span><span class="o">=</span><span class="mf">2e-5</span><span class="p">,</span>
+    <span class="n">bf16</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">max_seq_length</span><span class="o">=</span><span class="mi">2048</span><span class="p">,</span>
+    <span class="n">packing</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+    <span class="n">dataset_text_field</span><span class="o">=</span><span class="s2">&quot;messages&quot;</span><span class="p">,</span>     <span class="c1"># 或自定义</span>
+<span class="p">)</span>
+
+<span class="n">trainer</span> <span class="o">=</span> <span class="n">SFTTrainer</span><span class="p">(</span>
+    <span class="n">model</span><span class="o">=</span><span class="s2">&quot;Qwen/Qwen2.5-0.5B&quot;</span><span class="p">,</span>
+    <span class="n">args</span><span class="o">=</span><span class="n">config</span><span class="p">,</span>
+    <span class="n">train_dataset</span><span class="o">=</span><span class="n">dataset</span><span class="p">,</span>
+    <span class="n">eval_dataset</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>
+    <span class="n">processing_class</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span>             <span class="c1"># 自动从 model 取 tokenizer</span>
+<span class="p">)</span>
+<span class="n">trainer</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+</code></pre></div>
+
+<p>四个最重要参数：
+- <code>dataset_text_field</code>：数据集里哪一列是文本。如果是 <code>messages</code> 这种结构化列，TRL 自动调 <code>apply_chat_template</code>。
+- <code>max_seq_length</code>：截断与 packing 的目标长度。
+- <code>packing</code>：是否启用 packing 提升吞吐。
+- <code>formatting_func</code>：自定义把样本变成字符串的函数（覆盖 <code>dataset_text_field</code>）。</p>
+<h2 class="section" id="raw-dataset-model-input"><span class="secnum">§</span>数据流：从 raw dataset 到 model input</h2>
+<p><code>SFTTrainer.__init__</code> 里的关键逻辑（<code>trl/trainer/sft_trainer.py</code>，2024 重构后约 300 行内）：</p>
+<pre class="diagram"># 简化版的关键路径
+if isinstance(dataset[0][self.dataset_text_field], list):
+    # 是 messages 结构 → 渲染 chat template
+    dataset = dataset.map(
+        lambda ex: {&quot;text&quot;: self.tokenizer.apply_chat_template(
+            ex[self.dataset_text_field], tokenize=False
+        )}
+    )
+
+# 分词
+dataset = dataset.map(
+    lambda ex: self.tokenizer(ex[&quot;text&quot;], truncation=True,
+                              max_length=self.max_seq_length),
+    batched=True,
+    remove_columns=dataset.column_names,
+)
+
+# Packing（如果启用）
+if self.packing:
+    dataset = pack_dataset(dataset, seq_length=self.max_seq_length)
+</pre>
+
+<p><code>pack_dataset</code> 是关键工具，源码在 <code>trl/trainer/utils.py</code>：</p>
+<div class="codehl"><pre><span></span><code><span class="c1"># 简化版（真实有 chunk 边界处理）</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">pack_dataset</span><span class="p">(</span><span class="n">dataset</span><span class="p">,</span> <span class="n">seq_length</span><span class="p">):</span>
+    <span class="n">all_ids</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">ex</span> <span class="ow">in</span> <span class="n">dataset</span><span class="p">:</span>
+        <span class="n">all_ids</span><span class="o">.</span><span class="n">extend</span><span class="p">(</span><span class="n">ex</span><span class="p">[</span><span class="s2">&quot;input_ids&quot;</span><span class="p">]</span> <span class="o">+</span> <span class="p">[</span><span class="n">eos_id</span><span class="p">])</span>
+    <span class="n">packed</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">all_ids</span><span class="p">)</span> <span class="o">-</span> <span class="n">seq_length</span><span class="p">,</span> <span class="n">seq_length</span><span class="p">):</span>
+        <span class="n">packed</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">&quot;input_ids&quot;</span><span class="p">:</span> <span class="n">all_ids</span><span class="p">[</span><span class="n">i</span><span class="p">:</span><span class="n">i</span><span class="o">+</span><span class="n">seq_length</span><span class="p">]})</span>
+    <span class="k">return</span> <span class="n">Dataset</span><span class="o">.</span><span class="n">from_list</span><span class="p">(</span><span class="n">packed</span><span class="p">)</span>
+</code></pre></div>
+
+<div class="callout tip"><span class="label">工业实践</span><p>这种 packing <strong>没有保留样本边界</strong>，等于让模型在「跨文档」位置看到无关上下文。对短样本性能影响不大；对推理类长样本（CoT）有时会伤效果。最新 TRL 提供 <code>packing_strategy="ffd"</code>（First-Fit-Decreasing）+ <code>attn_implementation="flash_attention_2"</code>，能保留样本边界。</p>
+</div>
+<h2 class="section" id="loss-maskingcompletion-only"><span class="secnum">§</span>Loss masking：completion-only 模式</h2>
+<p>如果只想在 response 上算 loss（最常见），传 <code>DataCollatorForCompletionOnlyLM</code>：</p>
+<div class="codehl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">trl</span><span class="w"> </span><span class="kn">import</span> <span class="n">DataCollatorForCompletionOnlyLM</span>
+<span class="n">collator</span> <span class="o">=</span> <span class="n">DataCollatorForCompletionOnlyLM</span><span class="p">(</span>
+    <span class="n">response_template</span><span class="o">=</span><span class="s2">&quot;&lt;|im_start|&gt;assistant</span><span class="se">\n</span><span class="s2">&quot;</span><span class="p">,</span>
+    <span class="n">tokenizer</span><span class="o">=</span><span class="n">tokenizer</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">trainer</span> <span class="o">=</span> <span class="n">SFTTrainer</span><span class="p">(</span><span class="o">...</span><span class="p">,</span> <span class="n">data_collator</span><span class="o">=</span><span class="n">collator</span><span class="p">)</span>
+</code></pre></div>
+
+<p><code>DataCollatorForCompletionOnlyLM.__call__</code> 的核心（<code>trl/trainer/utils.py</code>，约 800 行处）：</p>
+<div class="codehl"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="fm">__call__</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">examples</span><span class="p">):</span>
+    <span class="n">batch</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tokenizer</span><span class="o">.</span><span class="n">pad</span><span class="p">(</span><span class="n">examples</span><span class="p">,</span> <span class="n">return_tensors</span><span class="o">=</span><span class="s2">&quot;pt&quot;</span><span class="p">)</span>
+    <span class="n">labels</span> <span class="o">=</span> <span class="n">batch</span><span class="p">[</span><span class="s2">&quot;input_ids&quot;</span><span class="p">]</span><span class="o">.</span><span class="n">clone</span><span class="p">()</span>
+    <span class="n">response_template_ids</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">tokenizer</span><span class="o">.</span><span class="n">encode</span><span class="p">(</span>
+        <span class="bp">self</span><span class="o">.</span><span class="n">response_template</span><span class="p">,</span> <span class="n">add_special_tokens</span><span class="o">=</span><span class="kc">False</span>
+    <span class="p">)</span>
+    <span class="k">for</span> <span class="n">i</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">len</span><span class="p">(</span><span class="n">examples</span><span class="p">)):</span>
+        <span class="c1"># 在 input_ids[i] 里找 response_template 的位置</span>
+        <span class="n">response_start</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_find_response_start</span><span class="p">(</span>
+            <span class="n">batch</span><span class="p">[</span><span class="s2">&quot;input_ids&quot;</span><span class="p">][</span><span class="n">i</span><span class="p">],</span> <span class="n">response_template_ids</span>
+        <span class="p">)</span>
+        <span class="c1"># 那之前全部 mask 成 -100</span>
+        <span class="n">labels</span><span class="p">[</span><span class="n">i</span><span class="p">,</span> <span class="p">:</span><span class="n">response_start</span><span class="p">]</span> <span class="o">=</span> <span class="o">-</span><span class="mi">100</span>
+    <span class="n">batch</span><span class="p">[</span><span class="s2">&quot;labels&quot;</span><span class="p">]</span> <span class="o">=</span> <span class="n">labels</span>
+    <span class="k">return</span> <span class="n">batch</span>
+</code></pre></div>
+
+<p>如果是多轮，找到 <strong>每一段</strong> assistant 起点，mask 中间的 user 部分。多轮版叫 <code>DataCollatorForCompletionOnlyLM</code> + 多模板（自己写）。</p>
+<div class="callout tip"><span class="label">工业实践</span><p>response_template 一定要给 <strong>完整的 special token 序列</strong>，不能是「&lt;|im_start|&gt;assistant」字符串—— tokenizer 可能把它切成多个 token，匹配失败导致整批被 mask。<strong>调试方法</strong>：取一个 batch，打出 <code>labels[0]</code>，确认非 -100 的 token 正好覆盖 assistant 的回答。</p>
+</div>
+<h2 class="section" id="hf-trainer"><span class="secnum">§</span>训练循环：复用 HF Trainer</h2>
+<p><code>SFTTrainer.training_step</code> 不重写——直接用 HF <code>Trainer</code>：</p>
+<pre class="diagram">def training_step(self, model, inputs):
+    model.train()
+    inputs = self._prepare_inputs(inputs)
+    with self.compute_loss_context_manager():
+        loss = self.compute_loss(model, inputs)
+    loss = loss / self.args.gradient_accumulation_steps
+    self.accelerator.backward(loss)
+    return loss.detach()
+
+def compute_loss(self, model, inputs):
+    outputs = model(**inputs)
+    return outputs.loss            # ← 就这一行
+</pre>
+
+<p>所以 <code>SFTTrainer</code> 的真正价值在「<strong>前面的数据准备</strong>」，loss 与 backward 都是 HuggingFace 的标准实现。</p>
+<h2 class="section" id="neftune-boost"><span class="secnum">§</span>NEFTune：免费的小幅 boost</h2>
+<p>TRL <code>SFTConfig</code> 支持 <code>neftune_noise_alpha</code>，在 embedding 上加噪：</p>
+<p>$$
+\tilde e = e + \alpha \cdot \frac{1}{\sqrt{L \cdot d}} \cdot U(-1, 1)
+$$</p>
+<p>NEFTune（NEur al noise + Fine-Tuning）论文报告在 AlpacaEval 能涨 5-10 个点。代价几乎为零。</p>
+<p>代码位置 <code>trl/trainer/sft_trainer.py</code> 里的 <code>_activate_neftune</code>，本质是替换 embedding 层的 forward hook：</p>
+<div class="codehl"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">_activate_neftune</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">):</span>
+    <span class="n">embed</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">get_input_embeddings</span><span class="p">()</span>
+    <span class="n">embed</span><span class="o">.</span><span class="n">neftune_noise_alpha</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">args</span><span class="o">.</span><span class="n">neftune_noise_alpha</span>
+    <span class="n">hook</span> <span class="o">=</span> <span class="n">embed</span><span class="o">.</span><span class="n">register_forward_hook</span><span class="p">(</span><span class="n">neftune_post_forward_hook</span><span class="p">)</span>
+</code></pre></div>
+
+<p><code>neftune_post_forward_hook</code> 在 train 模式下给 embedding 加 uniform 噪声。</p>
+<div class="callout tip"><span class="label">工业实践</span><p>NEFTune 在数据量大时收益变小，<strong>只对小数据微调（&lt; 5w 样本）</strong> 有明显效果。LIMA-scale 用基本必开；UltraChat 200k 上几乎看不到差异。</p>
+</div>
+<h2 class="section" id="lora"><span class="secnum">§</span>LoRA 集成</h2>
+<p><code>SFTTrainer</code> 接受 <code>peft_config</code>：</p>
+<div class="codehl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">peft</span><span class="w"> </span><span class="kn">import</span> <span class="n">LoraConfig</span>
+<span class="n">peft_config</span> <span class="o">=</span> <span class="n">LoraConfig</span><span class="p">(</span>
+    <span class="n">r</span><span class="o">=</span><span class="mi">64</span><span class="p">,</span> <span class="n">lora_alpha</span><span class="o">=</span><span class="mi">128</span><span class="p">,</span> <span class="n">lora_dropout</span><span class="o">=</span><span class="mf">0.05</span><span class="p">,</span>
+    <span class="n">target_modules</span><span class="o">=</span><span class="p">[</span><span class="s2">&quot;q_proj&quot;</span><span class="p">,</span><span class="s2">&quot;k_proj&quot;</span><span class="p">,</span><span class="s2">&quot;v_proj&quot;</span><span class="p">,</span><span class="s2">&quot;o_proj&quot;</span><span class="p">],</span>
+    <span class="n">task_type</span><span class="o">=</span><span class="s2">&quot;CAUSAL_LM&quot;</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="n">trainer</span> <span class="o">=</span> <span class="n">SFTTrainer</span><span class="p">(</span><span class="o">...</span><span class="p">,</span> <span class="n">peft_config</span><span class="o">=</span><span class="n">peft_config</span><span class="p">)</span>
+</code></pre></div>
+
+<p>TRL 内部会 <code>get_peft_model(model, peft_config)</code> 包一层。保存时只保存 adapter，方便分发。</p>
+<h2 class="section" id="checklist"><span class="secnum">§</span>调试 checklist</h2>
+<p>按顺序排查问题：</p>
+<ol>
+<li><strong>打印一个样本</strong>：<code>print(tokenizer.decode(batch['input_ids'][0]))</code>，看 chat template 渲染是否正确。</li>
+<li><strong>打印 labels</strong>：<code>print((batch['labels'][0] != -100).sum())</code>，确认 unmasked token 数合理（不是 0，不是全长度）。</li>
+<li><strong>第一个 batch 的 loss</strong>：未训练时 SFT loss 通常在 2-3 之间；如果是 10+，多半 tokenizer 错了。</li>
+<li><strong>学习曲线</strong>：前 100 step loss 应明显下降；不降的话先降 LR 一个量级。</li>
+<li><strong>生成测试</strong>：每 epoch 末尾用 <code>trainer.model.generate(...)</code> 跑一条样本，眼检风格是否正常。</li>
+</ol>
+<h2 class="section" id="buggeneration_prompt"><span class="secnum">§</span>一个常见 bug：generation_prompt</h2>
+<p><code>apply_chat_template(..., add_generation_prompt=True)</code> 会在末尾加 <code>&lt;|im_start|&gt;assistant\n</code> 准备让模型续写。<strong>训练时千万不要加</strong>（会导致 EOS 之后还有 prompt token，浪费 loss budget 且产生 echo）。<strong>推理时一定要加</strong>（不然模型不知道该接什么 role）。</p>
+<div class="codehl"><pre><span></span><code><span class="c1"># 训练</span>
+<span class="n">text</span> <span class="o">=</span> <span class="n">tok</span><span class="o">.</span><span class="n">apply_chat_template</span><span class="p">(</span><span class="n">msgs</span><span class="p">,</span> <span class="n">tokenize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">add_generation_prompt</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+<span class="c1"># 推理</span>
+<span class="n">text</span> <span class="o">=</span> <span class="n">tok</span><span class="o">.</span><span class="n">apply_chat_template</span><span class="p">(</span><span class="n">msgs</span><span class="p">,</span> <span class="n">tokenize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">add_generation_prompt</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+</code></pre></div>
+
+<h2 class="section" id="_2"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>代码：<a href="https://github.com/huggingface/trl/blob/v0.12.0/trl/trainer/sft_trainer.py"><code>trl/trainer/sft_trainer.py</code></a></li>
+<li>代码：<a href="https://github.com/huggingface/trl/blob/v0.12.0/trl/trainer/utils.py"><code>trl/trainer/utils.py</code></a> 中的 <code>DataCollatorForCompletionOnlyLM</code> 与 <code>pack_dataset</code></li>
+<li>论文：Jain et al., <em>NEFTune: Noisy Embeddings Improve Instruction Finetuning</em>, 2023</li>
+<li>文档：<a href="https://huggingface.co/docs/trl/sft_trainer">TRL SFTTrainer 官方文档</a></li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/03-sft/02-data-prep.html"><div class="direction">← 上一节</div><div class="title">3.2 指令数据的构造与清洗</div></a>
+<a class="next" href="../../docs/04-reward-modeling/01-rm-theory.html"><div class="direction">下一节 →</div><div class="title">4.1 偏好数据与 Bradley-Terry</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.2 代码剖析：TRL DPOTrainer · 第 6 章 DPO 系列 · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li class="current"><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">现代偏好优化</a>
+  <span class="sep">›</span>
+  第 6 章 DPO 系列
+  <span class="sep">›</span>
+  代码剖析：TRL DPOTrainer
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 6.2</div>
+  <h1>6.2 代码剖析：TRL DPOTrainer</h1>
+  <div class="meta"><span>第 6 章 DPO 系列 · 现代偏好优化</span></div>
+</div>
+
+<p>本节走读 <a href="https://github.com/huggingface/trl/blob/v0.12.0/trl/trainer/dpo_trainer.py"><code>trl/trainer/dpo_trainer.py</code></a>，TRL 里 DPO 的实现。</p>
+<h2 class="section" id="_1"><span class="secnum">§</span>入口</h2>
+<pre class="diagram">from trl import DPOTrainer, DPOConfig
+from transformers import AutoModelForCausalLM, AutoTokenizer
+from datasets import load_dataset
+
+tok = AutoTokenizer.from_pretrained(&quot;./sft-qwen-1.5b&quot;)
+tok.pad_token = tok.eos_token
+
+policy = AutoModelForCausalLM.from_pretrained(&quot;./sft-qwen-1.5b&quot;, torch_dtype=torch.bfloat16)
+# Reference 可以传 None — TRL 会自动 deepcopy 一份并冻结
+# 但显式传更清晰
+ref_policy = AutoModelForCausalLM.from_pretrained(&quot;./sft-qwen-1.5b&quot;, torch_dtype=torch.bfloat16)
+
+ds = load_dataset(&quot;HuggingFaceH4/ultrafeedback_binarized&quot;, split=&quot;train_prefs&quot;)
+
+config = DPOConfig(
+    output_dir=&quot;./dpo-qwen-1.5b&quot;,
+    num_train_epochs=1,
+    per_device_train_batch_size=2,
+    gradient_accumulation_steps=8,
+    learning_rate=5e-7,                    # ← DPO 用极小 LR
+    bf16=True,
+    beta=0.1,
+    loss_type=&quot;sigmoid&quot;,                   # 经典 DPO；也可选 ipo / hinge / kto_pair 等
+    max_length=2048,
+    max_prompt_length=1024,
+    eval_strategy=&quot;steps&quot;,
+    eval_steps=500,
+)
+
+trainer = DPOTrainer(
+    model=policy,
+    ref_model=ref_policy,
+    args=config,
+    train_dataset=ds,
+    processing_class=tok,
+)
+trainer.train()
+</pre>
+
+<p>数据集字段约定（TRL 0.12+）：<code>{"prompt": str, "chosen": str, "rejected": str}</code> 或 message list 格式。</p>
+<h2 class="section" id="dpoconfig"><span class="secnum">§</span>DPOConfig 的关键参数</h2>
+<table>
+<thead>
+<tr>
+<th>字段</th>
+<th>默认</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>beta</code></td>
+<td>0.1</td>
+<td>DPO 温度</td>
+</tr>
+<tr>
+<td><code>loss_type</code></td>
+<td>"sigmoid"</td>
+<td>DPO 变体（详见下）</td>
+</tr>
+<tr>
+<td><code>label_smoothing</code></td>
+<td>0.0</td>
+<td>cDPO 平滑系数</td>
+</tr>
+<tr>
+<td><code>rpo_alpha</code></td>
+<td>None</td>
+<td>DPO + α·SFT 正则</td>
+</tr>
+<tr>
+<td><code>max_length</code></td>
+<td>None</td>
+<td>prompt+response 最大长度</td>
+</tr>
+<tr>
+<td><code>max_prompt_length</code></td>
+<td>None</td>
+<td>prompt 最大长度（防 truncation 把 chosen 砍掉）</td>
+</tr>
+<tr>
+<td><code>reference_free</code></td>
+<td>False</td>
+<td>不用 ref（变 SimPO-like，少见）</td>
+</tr>
+<tr>
+<td><code>precompute_ref_log_probs</code></td>
+<td>False</td>
+<td>提前算 ref 的 logp，省下每 step 一次 forward</td>
+</tr>
+</tbody>
+</table>
+<h3 id="loss_type"><code>loss_type</code> 支持的变体</h3>
+<table>
+<thead>
+<tr>
+<th>取值</th>
+<th>算法</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>sigmoid</code></td>
+<td>经典 DPO</td>
+</tr>
+<tr>
+<td><code>ipo</code></td>
+<td>IPO（Azar et al., 2023）</td>
+</tr>
+<tr>
+<td><code>hinge</code></td>
+<td>hinge loss 变体</td>
+</tr>
+<tr>
+<td><code>kto_pair</code></td>
+<td>KTO 的 pairwise 退化</td>
+</tr>
+<tr>
+<td><code>bco_pair</code></td>
+<td>BCO（Binary Cross-Entropy Optimization）</td>
+</tr>
+<tr>
+<td><code>nca_pair</code></td>
+<td>NCA</td>
+</tr>
+<tr>
+<td><code>aot_pair</code> / <code>aot</code></td>
+<td>AOT</td>
+</tr>
+<tr>
+<td><code>apo_zero</code> / <code>apo_down</code></td>
+<td>APO</td>
+</tr>
+</tbody>
+</table>
+<p>详见第 7 章。</p>
+<h2 class="section" id="dpodatacollatorwithpadding"><span class="secnum">§</span>数据预处理：<code>DPODataCollatorWithPadding</code></h2>
+<p><code>trl/trainer/utils.py</code>。把 (prompt, chosen, rejected) 三元组 tokenize：</p>
+<div class="codehl"><pre><span></span><code><span class="c1"># 简化</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">tokenize_row</span><span class="p">(</span><span class="n">feature</span><span class="p">,</span> <span class="n">tokenizer</span><span class="p">,</span> <span class="n">max_length</span><span class="p">,</span> <span class="n">max_prompt_length</span><span class="p">,</span> <span class="o">...</span><span class="p">):</span>
+    <span class="n">prompt</span> <span class="o">=</span> <span class="n">feature</span><span class="p">[</span><span class="s2">&quot;prompt&quot;</span><span class="p">]</span>
+    <span class="n">chosen</span> <span class="o">=</span> <span class="n">feature</span><span class="p">[</span><span class="s2">&quot;chosen&quot;</span><span class="p">]</span>
+    <span class="n">rejected</span> <span class="o">=</span> <span class="n">feature</span><span class="p">[</span><span class="s2">&quot;rejected&quot;</span><span class="p">]</span>
+
+    <span class="n">prompt_tokens</span>   <span class="o">=</span> <span class="n">tokenizer</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span>   <span class="n">add_special_tokens</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">chosen_tokens</span>   <span class="o">=</span> <span class="n">tokenizer</span><span class="p">(</span><span class="n">chosen</span><span class="p">,</span>   <span class="n">add_special_tokens</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="n">rejected_tokens</span> <span class="o">=</span> <span class="n">tokenizer</span><span class="p">(</span><span class="n">rejected</span><span class="p">,</span> <span class="n">add_special_tokens</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+
+    <span class="c1"># 处理 max length：优先截 prompt</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">prompt_tokens</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">chosen_tokens</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">max_length</span><span class="p">:</span>
+        <span class="n">prompt_tokens</span> <span class="o">=</span> <span class="n">prompt_tokens</span><span class="p">[</span><span class="o">-</span><span class="p">(</span><span class="n">max_length</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">chosen_tokens</span><span class="p">)):]</span>
+    <span class="k">if</span> <span class="nb">len</span><span class="p">(</span><span class="n">prompt_tokens</span><span class="p">)</span> <span class="o">+</span> <span class="nb">len</span><span class="p">(</span><span class="n">rejected_tokens</span><span class="p">)</span> <span class="o">&gt;</span> <span class="n">max_length</span><span class="p">:</span>
+        <span class="n">prompt_tokens</span> <span class="o">=</span> <span class="n">prompt_tokens</span><span class="p">[</span><span class="o">-</span><span class="p">(</span><span class="n">max_length</span> <span class="o">-</span> <span class="nb">len</span><span class="p">(</span><span class="n">rejected_tokens</span><span class="p">)):]</span>
+
+    <span class="c1"># 拼接并构造 labels（prompt 部分 -100）</span>
+    <span class="n">chosen_input_ids</span>   <span class="o">=</span> <span class="n">prompt_tokens</span> <span class="o">+</span> <span class="n">chosen_tokens</span> <span class="o">+</span> <span class="p">[</span><span class="n">eos</span><span class="p">]</span>
+    <span class="n">chosen_labels</span>      <span class="o">=</span> <span class="p">[</span><span class="o">-</span><span class="mi">100</span><span class="p">]</span><span class="o">*</span><span class="nb">len</span><span class="p">(</span><span class="n">prompt_tokens</span><span class="p">)</span> <span class="o">+</span> <span class="n">chosen_tokens</span> <span class="o">+</span> <span class="p">[</span><span class="n">eos</span><span class="p">]</span>
+
+    <span class="n">rejected_input_ids</span> <span class="o">=</span> <span class="n">prompt_tokens</span> <span class="o">+</span> <span class="n">rejected_tokens</span> <span class="o">+</span> <span class="p">[</span><span class="n">eos</span><span class="p">]</span>
+    <span class="n">rejected_labels</span>    <span class="o">=</span> <span class="p">[</span><span class="o">-</span><span class="mi">100</span><span class="p">]</span><span class="o">*</span><span class="nb">len</span><span class="p">(</span><span class="n">prompt_tokens</span><span class="p">)</span> <span class="o">+</span> <span class="n">rejected_tokens</span> <span class="o">+</span> <span class="p">[</span><span class="n">eos</span><span class="p">]</span>
+
+    <span class="k">return</span> <span class="p">{</span>
+        <span class="s2">&quot;chosen_input_ids&quot;</span><span class="p">:</span> <span class="n">chosen_input_ids</span><span class="p">,</span>
+        <span class="s2">&quot;chosen_labels&quot;</span><span class="p">:</span> <span class="n">chosen_labels</span><span class="p">,</span>
+        <span class="s2">&quot;rejected_input_ids&quot;</span><span class="p">:</span> <span class="n">rejected_input_ids</span><span class="p">,</span>
+        <span class="s2">&quot;rejected_labels&quot;</span><span class="p">:</span> <span class="n">rejected_labels</span><span class="p">,</span>
+        <span class="o">...</span>
+    <span class="p">}</span>
+</code></pre></div>
+
+<p>注意：<strong>两个 sequence 共享同一个 prompt prefix</strong>，但 chosen / rejected 不同——意味着每个 batch 实际跑 2B 次 forward。</p>
+<h2 class="section" id="lossdpotrainerdpo_loss"><span class="secnum">§</span>核心 loss：<code>DPOTrainer.dpo_loss</code></h2>
+<p>源码精简：</p>
+<div class="codehl"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">dpo_loss</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">policy_chosen_logps</span><span class="p">,</span> <span class="n">policy_rejected_logps</span><span class="p">,</span>
+             <span class="n">reference_chosen_logps</span><span class="p">,</span> <span class="n">reference_rejected_logps</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    所有输入形状: [B]   每个样本一个 sum-log-prob (over response tokens)</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">pi_logratios</span>  <span class="o">=</span> <span class="n">policy_chosen_logps</span>    <span class="o">-</span> <span class="n">policy_rejected_logps</span>
+    <span class="n">ref_logratios</span> <span class="o">=</span> <span class="n">reference_chosen_logps</span> <span class="o">-</span> <span class="n">reference_rejected_logps</span>
+
+    <span class="n">logits</span> <span class="o">=</span> <span class="n">pi_logratios</span> <span class="o">-</span> <span class="n">ref_logratios</span>          <span class="c1"># [B]</span>
+
+    <span class="k">if</span> <span class="bp">self</span><span class="o">.</span><span class="n">loss_type</span> <span class="o">==</span> <span class="s2">&quot;sigmoid&quot;</span><span class="p">:</span>
+        <span class="n">losses</span> <span class="o">=</span> <span class="p">(</span>
+            <span class="o">-</span><span class="n">F</span><span class="o">.</span><span class="n">logsigmoid</span><span class="p">(</span><span class="bp">self</span><span class="o">.</span><span class="n">beta</span> <span class="o">*</span> <span class="n">logits</span><span class="p">)</span> <span class="o">*</span> <span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">label_smoothing</span><span class="p">)</span>
+            <span class="o">-</span> <span class="n">F</span><span class="o">.</span><span class="n">logsigmoid</span><span class="p">(</span><span class="o">-</span><span class="bp">self</span><span class="o">.</span><span class="n">beta</span> <span class="o">*</span> <span class="n">logits</span><span class="p">)</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">label_smoothing</span>
+        <span class="p">)</span>
+    <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">loss_type</span> <span class="o">==</span> <span class="s2">&quot;ipo&quot;</span><span class="p">:</span>
+        <span class="c1"># IPO: (logits - 1/(2β))^2</span>
+        <span class="n">losses</span> <span class="o">=</span> <span class="p">(</span><span class="n">logits</span> <span class="o">-</span> <span class="mi">1</span> <span class="o">/</span> <span class="p">(</span><span class="mi">2</span> <span class="o">*</span> <span class="bp">self</span><span class="o">.</span><span class="n">beta</span><span class="p">))</span> <span class="o">**</span> <span class="mi">2</span>
+    <span class="k">elif</span> <span class="bp">self</span><span class="o">.</span><span class="n">loss_type</span> <span class="o">==</span> <span class="s2">&quot;hinge&quot;</span><span class="p">:</span>
+        <span class="n">losses</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">relu</span><span class="p">(</span><span class="mi">1</span> <span class="o">-</span> <span class="bp">self</span><span class="o">.</span><span class="n">beta</span> <span class="o">*</span> <span class="n">logits</span><span class="p">)</span>
+    <span class="c1"># ... 其它分支</span>
+
+    <span class="n">chosen_rewards</span>   <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">beta</span> <span class="o">*</span> <span class="p">(</span><span class="n">policy_chosen_logps</span>   <span class="o">-</span> <span class="n">reference_chosen_logps</span><span class="p">)</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span>
+    <span class="n">rejected_rewards</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">beta</span> <span class="o">*</span> <span class="p">(</span><span class="n">policy_rejected_logps</span> <span class="o">-</span> <span class="n">reference_rejected_logps</span><span class="p">)</span><span class="o">.</span><span class="n">detach</span><span class="p">()</span>
+
+    <span class="k">return</span> <span class="n">losses</span><span class="p">,</span> <span class="n">chosen_rewards</span><span class="p">,</span> <span class="n">rejected_rewards</span>
+</code></pre></div>
+
+<p>关键观察：<code>logits = (πθ_c - πθ_r) - (πref_c - πref_r)</code>，正是上一节推导出的 <code>(π_θ/π_ref) chosen vs rejected</code> 的 log ratio 差。</p>
+<p><code>sigmoid</code> 分支带 label_smoothing 正是 cDPO（conservative DPO）：把假设 chosen 标对的概率从 1 平滑成 0.9-1.0，对噪声鲁棒。</p>
+<h2 class="section" id="4-2"><span class="secnum">§</span>4 次前向？2 次？</h2>
+<p>每个 (chosen, rejected) 对需要：
+- policy 在 chosen 上的 logp
+- policy 在 rejected 上的 logp
+- ref 在 chosen 上的 logp
+- ref 在 rejected 上的 logp</p>
+<p>= <strong>4 次 forward</strong>。</p>
+<p>TRL 的两个优化：</p>
+<h3 id="1-concat">1. Concat 减半</h3>
+<p>把 chosen 和 rejected 拼在一个 batch 里送 forward，<strong>变 2 次</strong>：</p>
+<div class="codehl"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">concatenated_forward</span><span class="p">(</span><span class="bp">self</span><span class="p">,</span> <span class="n">model</span><span class="p">,</span> <span class="n">batch</span><span class="p">):</span>
+    <span class="c1"># 把 chosen 和 rejected 拼起来</span>
+    <span class="n">concat_input_ids</span> <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">cat</span><span class="p">([</span><span class="n">batch</span><span class="p">[</span><span class="s2">&quot;chosen_input_ids&quot;</span><span class="p">],</span> <span class="n">batch</span><span class="p">[</span><span class="s2">&quot;rejected_input_ids&quot;</span><span class="p">]])</span>
+    <span class="n">concat_labels</span>    <span class="o">=</span> <span class="n">torch</span><span class="o">.</span><span class="n">cat</span><span class="p">([</span><span class="n">batch</span><span class="p">[</span><span class="s2">&quot;chosen_labels&quot;</span><span class="p">],</span>    <span class="n">batch</span><span class="p">[</span><span class="s2">&quot;rejected_labels&quot;</span><span class="p">]])</span>
+
+    <span class="n">logits</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">concat_input_ids</span><span class="p">)</span><span class="o">.</span><span class="n">logits</span>
+    <span class="n">all_logps</span> <span class="o">=</span> <span class="bp">self</span><span class="o">.</span><span class="n">_get_batch_logps</span><span class="p">(</span><span class="n">logits</span><span class="p">,</span> <span class="n">concat_labels</span><span class="p">)</span>
+
+    <span class="n">chosen_logps</span>   <span class="o">=</span> <span class="n">all_logps</span><span class="p">[:</span><span class="n">batch_size</span><span class="p">]</span>
+    <span class="n">rejected_logps</span> <span class="o">=</span> <span class="n">all_logps</span><span class="p">[</span><span class="n">batch_size</span><span class="p">:]</span>
+    <span class="k">return</span> <span class="n">chosen_logps</span><span class="p">,</span> <span class="n">rejected_logps</span>
+</code></pre></div>
+
+<h3 id="2-precompute_ref_log_probs">2. precompute_ref_log_probs</h3>
+<p>把 reference 的 logp <strong>预先算好</strong>，缓存进数据集。训练时只算 policy forward——<strong>变 1 次 forward</strong>。</p>
+<p>代价：训练前要扫一遍数据，且 reference 不能动（不能用 LoRA reference）。</p>
+<div class="codehl"><pre><span></span><code><span class="n">config</span> <span class="o">=</span> <span class="n">DPOConfig</span><span class="p">(</span><span class="n">precompute_ref_log_probs</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="n">trainer</span> <span class="o">=</span> <span class="n">DPOTrainer</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">ref_model</span><span class="o">=</span><span class="n">ref_policy</span><span class="p">,</span> <span class="n">args</span><span class="o">=</span><span class="n">config</span><span class="p">,</span> <span class="o">...</span><span class="p">)</span>
+<span class="n">trainer</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+</code></pre></div>
+
+<div class="callout tip"><span class="label">工业实践</span><p><code>precompute_ref_log_probs</code> 在数据 &lt; 10w 且 reference 是静态时强烈推荐，能省 30-50% 训练时间。但占额外硬盘（每条样本多存 2 个 float 向量）。</p>
+</div>
+<h2 class="section" id="reference"><span class="secnum">§</span>Reference 怎么处理（重要）</h2>
+<p>DPOTrainer 支持三种 reference：</p>
+<ol>
+<li><strong>显式 <code>ref_model</code></strong>：传一个独立 model。最简单，但占双倍权重显存。</li>
+<li><strong><code>ref_model=None</code> + 普通 model</strong>：内部 deepcopy 一份并冻结。等价 1。</li>
+<li><strong><code>ref_model=None</code> + LoRA model</strong>：DPOTrainer 检测到 model 是 PEFT model，会通过 <strong>禁用 adapter</strong> 来获得 reference。<strong>只占一份 base 权重</strong>，显存最优。</li>
+</ol>
+<p>LoRA + DPO 是工业实践的主流路径——8B 模型单卡可训。配置：</p>
+<pre class="diagram">from peft import LoraConfig
+peft_config = LoraConfig(r=64, lora_alpha=128, ...)
+
+trainer = DPOTrainer(
+    model=policy,
+    ref_model=None,         # ← 不传
+    args=config,
+    train_dataset=ds,
+    processing_class=tok,
+    peft_config=peft_config,
+)
+# DPOTrainer 内部自动：with model.disable_adapter(): ref_logp = ...
+</pre>
+
+<h2 class="section" id="_2"><span class="secnum">§</span>监控指标</h2>
+<p>TRL DPO 默认 log：</p>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th>含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>train/loss</code></td>
+<td>DPO loss</td>
+</tr>
+<tr>
+<td><code>train/rewards/chosen</code></td>
+<td>β·(π_θ - π_ref) chosen</td>
+</tr>
+<tr>
+<td><code>train/rewards/rejected</code></td>
+<td>β·(π_θ - π_ref) rejected</td>
+</tr>
+<tr>
+<td><code>train/rewards/accuracies</code></td>
+<td>(r_chosen &gt; r_rejected) 比例</td>
+</tr>
+<tr>
+<td><code>train/rewards/margins</code></td>
+<td>rewards 差均值</td>
+</tr>
+<tr>
+<td><code>train/logps/chosen</code></td>
+<td>π_θ 在 chosen 上的 logp</td>
+</tr>
+<tr>
+<td><code>train/logps/rejected</code></td>
+<td>π_θ 在 rejected 上的 logp</td>
+</tr>
+</tbody>
+</table>
+<p>健康曲线：</p>
+<ul>
+<li><code>loss</code> ↓ 平稳下降</li>
+<li><code>rewards/accuracies</code> ↑ 从 0.5 升到 0.7+</li>
+<li><code>rewards/margins</code> ↑ 从 0 升到 1-5</li>
+<li><code>logps/chosen</code> 和 <code>logps/rejected</code> 都缓慢下降（<strong>这是 DPO 已知现象</strong>，见 6.1 节失败模式 1），但 chosen 下降更慢</li>
+</ul>
+<p>如果 <code>logps/chosen</code> 暴跌（&lt; -50），说明 likelihood displacement 严重，加 <code>rpo_alpha=0.1</code>（SFT 正则）。</p>
+<h2 class="section" id="checklist"><span class="secnum">§</span>调试 checklist</h2>
+<ol>
+<li><strong>prompt 渲染</strong>：打印一条 <code>tokenizer.decode(batch["chosen_input_ids"][0])</code>，看 chat template 对不对。</li>
+<li><strong>labels mask</strong>：<code>(batch["chosen_labels"] != -100).sum()</code> 应等于 response 部分的 token 数。</li>
+<li><strong>第一步 loss</strong>：未训练时 DPO loss 应约 <code>log(2) ≈ 0.693</code>（一半概率猜对）。如果是 5+，预处理有 bug。</li>
+<li><strong>rewards/accuracies 是否上升</strong>：前 100 step 应从 0.5 → 0.55+。不升降 LR。</li>
+<li><strong>β scan</strong>：默认 0.1 不行时，扫 [0.01, 0.05, 0.1, 0.3, 0.5]。</li>
+</ol>
+<h2 class="section" id="bugchat-template"><span class="secnum">§</span>一个常见 bug：chat template 不一致</h2>
+<p>如果你的偏好数据集里 <code>chosen</code> / <code>rejected</code> 字段是 <strong>完整渲染过的字符串</strong>（包含 system + user + assistant），但 <code>prompt</code> 字段也是完整字符串，TRL 会试图拼接，结果出现重复 prompt。</p>
+<p><strong>正确数据格式</strong>（推荐）：</p>
+<div class="codehl"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;prompt&quot;</span><span class="p">:</span><span class="w">   </span><span class="s2">&quot;&lt;|im_start|&gt;user\nHi&lt;|im_end|&gt;\n&lt;|im_start|&gt;assistant\n&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;chosen&quot;</span><span class="p">:</span><span class="w">   </span><span class="s2">&quot;Hello! How can I help?&quot;</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">&quot;rejected&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;What.&quot;</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>或用 message list：</p>
+<div class="codehl"><pre><span></span><code><span class="p">{</span>
+<span class="w">  </span><span class="nt">&quot;prompt&quot;</span><span class="p">:</span><span class="w">   </span><span class="p">[{</span><span class="nt">&quot;role&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;user&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;content&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Hi&quot;</span><span class="p">}],</span>
+<span class="w">  </span><span class="nt">&quot;chosen&quot;</span><span class="p">:</span><span class="w">   </span><span class="p">[{</span><span class="nt">&quot;role&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;assistant&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;content&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;Hello! How can I help?&quot;</span><span class="p">}],</span>
+<span class="w">  </span><span class="nt">&quot;rejected&quot;</span><span class="p">:</span><span class="w"> </span><span class="p">[{</span><span class="nt">&quot;role&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;assistant&quot;</span><span class="p">,</span><span class="w"> </span><span class="nt">&quot;content&quot;</span><span class="p">:</span><span class="w"> </span><span class="s2">&quot;What.&quot;</span><span class="p">}]</span>
+<span class="p">}</span>
+</code></pre></div>
+
+<p>TRL 0.12 起对两种都支持，<strong>强烈建议用 message list 格式</strong>，TRL 自动渲染 chat template，无需你手工拼。</p>
+<h2 class="section" id="0-1-dpo-lora"><span class="secnum">§</span>从 0 到 1 跑通 DPO + LoRA</h2>
+<p>前置：已完成 SFT（或直接用现成的 instruct 模型作为 reference 与 init）。</p>
+<p><strong>Step 1 · 数据准备</strong></p>
+<div class="codehl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">datasets</span><span class="w"> </span><span class="kn">import</span> <span class="n">load_dataset</span>
+<span class="n">ds</span> <span class="o">=</span> <span class="n">load_dataset</span><span class="p">(</span><span class="s2">&quot;HuggingFaceH4/ultrafeedback_binarized&quot;</span><span class="p">,</span> <span class="n">split</span><span class="o">=</span><span class="s2">&quot;train_prefs&quot;</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">ds</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">&quot;chosen&quot;</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="s2">&quot;content&quot;</span><span class="p">][:</span><span class="mi">120</span><span class="p">])</span>
+<span class="c1"># &quot;Sure, here are three concrete strategies to reduce server cold-start latency...&quot;</span>
+<span class="nb">print</span><span class="p">(</span><span class="n">ds</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="s2">&quot;rejected&quot;</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="s2">&quot;content&quot;</span><span class="p">][:</span><span class="mi">120</span><span class="p">])</span>
+<span class="c1"># &quot;Idk maybe just restart the server.&quot;</span>
+</code></pre></div>
+
+<p>UltraFeedback binarized 已经是标准 <code>chosen/rejected</code> message list 格式，TRL 直接吃。</p>
+<p><strong>Step 2 · 启动训练</strong></p>
+<div class="codehl"><pre><span></span><code>python<span class="w"> </span>examples/minimal-dpo/train.py<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--model_name<span class="w"> </span>Qwen/Qwen2.5-1.5B-Instruct<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--max_samples<span class="w"> </span><span class="m">5000</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--beta<span class="w"> </span><span class="m">0</span>.1<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--lr<span class="w"> </span>5e-7<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--batch_size<span class="w"> </span><span class="m">2</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--grad_accum<span class="w"> </span><span class="m">8</span>
+</code></pre></div>
+
+<p><strong>Step 3 · 第一个 batch 的 sanity check</strong></p>
+<div class="codehl"><pre><span></span><code>[step  0] dpo_loss=0.6931  (= log 2, 期望初始值)
+           rewards/chosen=0.000  rewards/rejected=0.000
+           rewards/margin=0.000  rewards/accuracy=0.500
+</code></pre></div>
+
+<p>dpo_loss=0.6931 ≈ log 2 是 DPO 训练<strong>必出现的正确初始值</strong>——表示初始时 policy 与 ref 完全相同，BT sigmoid 输出 0.5。如果第一步 loss ≠ 0.693，说明 reference 没有冻结。</p>
+<p><strong>Step 4 · 健康训练曲线</strong></p>
+<table>
+<thead>
+<tr>
+<th>step</th>
+<th>loss</th>
+<th>accuracy</th>
+<th>margin</th>
+<th>logps/chosen</th>
+<th>logps/rejected</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>0.693</td>
+<td>0.50</td>
+<td>0.00</td>
+<td>-184.2</td>
+<td>-184.2</td>
+</tr>
+<tr>
+<td>100</td>
+<td>0.642</td>
+<td>0.59</td>
+<td>0.48</td>
+<td>-186.8</td>
+<td>-191.5</td>
+</tr>
+<tr>
+<td>300</td>
+<td>0.531</td>
+<td>0.69</td>
+<td>1.22</td>
+<td>-191.4</td>
+<td>-206.7</td>
+</tr>
+<tr>
+<td>500</td>
+<td>0.461</td>
+<td>0.73</td>
+<td>1.84</td>
+<td>-195.7</td>
+<td>-218.3</td>
+</tr>
+<tr>
+<td>800</td>
+<td>0.402</td>
+<td>0.77</td>
+<td>2.51</td>
+<td>-200.1</td>
+<td>-230.6</td>
+</tr>
+</tbody>
+</table>
+<p>注意 <code>logps/chosen</code> 缓慢下降（≈ -184 → -200）是 DPO 的<strong>正常 likelihood displacement</strong>，不是 bug——只要 <code>rewards/margin</code> 一直在涨。</p>
+<p><strong>Step 5 · merge 与部署</strong></p>
+<div class="codehl"><pre><span></span><code><span class="kn">from</span><span class="w"> </span><span class="nn">peft</span><span class="w"> </span><span class="kn">import</span> <span class="n">PeftModel</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">transformers</span><span class="w"> </span><span class="kn">import</span> <span class="n">AutoModelForCausalLM</span>
+
+<span class="n">base</span> <span class="o">=</span> <span class="n">AutoModelForCausalLM</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="s2">&quot;Qwen/Qwen2.5-1.5B-Instruct&quot;</span><span class="p">,</span> <span class="n">torch_dtype</span><span class="o">=</span><span class="s2">&quot;bfloat16&quot;</span><span class="p">)</span>
+<span class="n">model</span> <span class="o">=</span> <span class="n">PeftModel</span><span class="o">.</span><span class="n">from_pretrained</span><span class="p">(</span><span class="n">base</span><span class="p">,</span> <span class="s2">&quot;./out-dpo&quot;</span><span class="p">)</span>
+<span class="n">merged</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">merge_and_unload</span><span class="p">()</span>
+<span class="n">merged</span><span class="o">.</span><span class="n">save_pretrained</span><span class="p">(</span><span class="s2">&quot;./out-dpo-merged&quot;</span><span class="p">)</span>
+</code></pre></div>
+
+<p>merged 后即可被 vLLM 直接 serve：</p>
+<div class="codehl"><pre><span></span><code>vllm<span class="w"> </span>serve<span class="w"> </span>./out-dpo-merged<span class="w"> </span>--port<span class="w"> </span><span class="m">8000</span>
+</code></pre></div>
+
+<h2 class="section" id="trl-dpo"><span class="secnum">§</span>TRL DPO 问题速查</h2>
+<table>
+<thead>
+<tr>
+<th>症状</th>
+<th>可能根因</th>
+<th>处置</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>step 0 loss ≠ 0.693</td>
+<td>reference 没冻结 / chat template 不一致</td>
+<td>检查 <code>peft_config + ref_model=None</code>；template 与 SFT 完全相同</td>
+</tr>
+<tr>
+<td>accuracy 不升</td>
+<td>LR 太小；β 过大</td>
+<td>LR 提到 1e-6；β 降到 0.05</td>
+</tr>
+<tr>
+<td>accuracy 飙到 95% 但生成差</td>
+<td>过拟合（多 epoch）</td>
+<td>仅训 1 epoch；用 LoRA 限制参数</td>
+</tr>
+<tr>
+<td><code>logps/chosen</code> 暴跌 &lt; -50</td>
+<td>likelihood displacement 失控</td>
+<td>加 <code>--rpo_alpha 0.1</code> (DPO + SFT 正则)</td>
+</tr>
+<tr>
+<td>生成无意义</td>
+<td>reference 与 base 不同 (用错模型)</td>
+<td>reference 必须是 SFT 模型</td>
+</tr>
+<tr>
+<td>GPU 显存爆</td>
+<td>双模型 + 全参</td>
+<td>切 LoRA + <code>ref_model=None</code>；或 <code>precompute_ref_log_probs</code></td>
+</tr>
+<tr>
+<td>与 PPO 等价但效果差</td>
+<td>偏好数据 distribution shift</td>
+<td>用 on-policy / iterative DPO 重采</td>
+</tr>
+</tbody>
+</table>
+<h2 class="section" id="dpo-sanity-check"><span class="secnum">§</span>DPO 训完的 sanity-check 生成</h2>
+<p>训完后用一组固定 prompt 做眼检：</p>
+<div class="codehl"><pre><span></span><code><span class="n">prompts</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="s2">&quot;Explain attention mechanism in 3 sentences.&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;我要在 RLHF 里用 DPO，给我一个具体配置建议。&quot;</span><span class="p">,</span>
+    <span class="s2">&quot;How do I handle a customer asking for a refund after 90 days?&quot;</span><span class="p">,</span>
+<span class="p">]</span>
+<span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">prompts</span><span class="p">:</span>
+    <span class="n">ids</span> <span class="o">=</span> <span class="n">tok</span><span class="p">(</span><span class="n">tok</span><span class="o">.</span><span class="n">apply_chat_template</span><span class="p">([{</span><span class="s2">&quot;role&quot;</span><span class="p">:</span><span class="s2">&quot;user&quot;</span><span class="p">,</span><span class="s2">&quot;content&quot;</span><span class="p">:</span><span class="n">p</span><span class="p">}],</span>
+                                      <span class="n">tokenize</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">add_generation_prompt</span><span class="o">=</span><span class="kc">True</span><span class="p">),</span>
+              <span class="n">return_tensors</span><span class="o">=</span><span class="s2">&quot;pt&quot;</span><span class="p">)</span><span class="o">.</span><span class="n">to</span><span class="p">(</span><span class="s2">&quot;cuda&quot;</span><span class="p">)</span>
+    <span class="n">out</span> <span class="o">=</span> <span class="n">model</span><span class="o">.</span><span class="n">generate</span><span class="p">(</span><span class="o">**</span><span class="n">ids</span><span class="p">,</span> <span class="n">max_new_tokens</span><span class="o">=</span><span class="mi">200</span><span class="p">,</span> <span class="n">do_sample</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">&quot;---&quot;</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="n">tok</span><span class="o">.</span><span class="n">decode</span><span class="p">(</span><span class="n">out</span><span class="p">[</span><span class="mi">0</span><span class="p">][</span><span class="n">ids</span><span class="o">.</span><span class="n">input_ids</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]:],</span> <span class="n">skip_special_tokens</span><span class="o">=</span><span class="kc">True</span><span class="p">))</span>
+</code></pre></div>
+
+<p>期待对比 SFT 原模型：
+- 更短、更聚焦
+- 更少 hedging（"I'm just an AI, but..." 之类）
+- 多轮 follow-up 能力略增</p>
+<h2 class="section" id="_3"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>代码：<a href="https://github.com/huggingface/trl/blob/v0.12.0/trl/trainer/dpo_trainer.py"><code>trl/trainer/dpo_trainer.py</code></a></li>
+<li>代码：<a href="https://github.com/huggingface/trl/blob/v0.12.0/trl/trainer/dpo_config.py"><code>trl/trainer/dpo_config.py</code></a></li>
+<li>文档：<a href="https://huggingface.co/docs/trl/dpo_trainer">TRL DPOTrainer 官方文档</a></li>
+<li>论文：Rafailov et al., <em>DPO</em>, NeurIPS 2023</li>
+<li>博客：HuggingFace, <em>Aligning Language Models with Direct Preference Optimization</em></li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/06-dpo/01-dpo-derivation.html"><div class="direction">← 上一节</div><div class="title">6.1 DPO 推导</div></a>
+<a class="next" href="../../docs/07-advanced-methods/01-grpo.html"><div class="direction">下一节 →</div><div class="title">7.1 GRPO（DeepSeek 系列在用）</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

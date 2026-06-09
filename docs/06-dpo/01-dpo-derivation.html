@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>6.1 DPO 推导：从 RLHF 目标到分类损失 · 第 6 章 DPO 系列 · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li class="current"><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">现代偏好优化</a>
+  <span class="sep">›</span>
+  第 6 章 DPO 系列
+  <span class="sep">›</span>
+  DPO 推导：从 RLHF 目标到分类损失
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 6.1</div>
+  <h1>6.1 DPO 推导：从 RLHF 目标到分类损失</h1>
+  <div class="meta"><span>第 6 章 DPO 系列 · 现代偏好优化</span></div>
+</div>
+
+<p>DPO（Direct Preference Optimization, Rafailov et al., 2023）是 RLHF 范式的一次革命——它<strong>证明了无需训练 reward model 与跑 RL 即可解出与 PPO 同样的最优 policy</strong>。代码量减少 5x，显存占用减半，调参难度大幅下降。下面给出完整推导。</p>
+<h2 class="section" id="dpo-ppo"><span class="secnum">§</span>DPO 与 PPO 的对比一图</h2>
+<pre class="mermaid">flowchart LR
+    subgraph PPO[&quot;PPO (4 模型)&quot;]
+        Pp[&quot;Policy π_θ&quot;]
+        Pr[&quot;Reference π_ref&quot;]
+        Rm[&quot;Reward r_φ&quot;]
+        Vv[&quot;Value V_ψ&quot;]
+        Pp -.KL.-&gt; Pr
+        Pp --&gt;|rollout| Rm
+        Vv --&gt;|GAE baseline| Pp
+        Rm --&gt;|reward| Pp
+    end
+    subgraph DPOg[&quot;DPO (2 模型)&quot;]
+        Pd[&quot;Policy π_θ&quot;]
+        Pdr[&quot;Reference π_ref&quot;]
+        Data[&quot;静态偏好对&lt;br/&gt;(x, y_w, y_l)&quot;]
+        Data --&gt; Pd
+        Pd -.log-ratio.-&gt; Pdr
+    end
+    classDef m fill:#f3f1e8,stroke:#8b1538,stroke-width:1px,color:#2a2723
+    class Pp,Pr,Rm,Vv,Pd,Pdr,Data m
+</pre>
+<h2 class="section" id="rlhf"><span class="secnum">§</span>RLHF 的目标函数（回顾）</h2>
+<p>$$
+\max_{\pi_\theta} \; \mathbb{E}_{x \sim D,\; y \sim \pi_\theta(\cdot|x)} \bigl[r(x, y)\bigr] - \beta \cdot \mathbb{E}_x \mathrm{KL}[\pi_\theta(\cdot|x) \,\|\, \pi_{\text{ref}}(\cdot|x)]
+$$</p>
+<p>这是 PPO 优化的目标，也是 DPO 优化的目标。</p>
+<h2 class="section" id="policy"><span class="secnum">§</span>第一步：求闭式最优 policy</h2>
+<p>对<strong>任意给定</strong> $r$，上面这个 KL-regularized 期望优化问题有解析解：</p>
+<p>$$
+\pi^*(y \mid x) = \frac{1}{Z(x)} \pi_{\text{ref}}(y \mid x) \exp\!\bigl(\tfrac{1}{\beta} r(x, y)\bigr)
+$$</p>
+<p>其中 $Z(x) = \sum_y \pi_{\text{ref}}(y|x) \exp(r(x,y)/\beta)$ 是归一化常数。</p>
+<p><strong>推导</strong>：构造拉格朗日，对 $\pi$ 求变分，令梯度为零。这是统计物理 Boltzmann 分布 + KL 的经典结果。</p>
+<blockquote>
+<p>这里的关键 insight：<strong>给定 r，最优 π 是 reference 乘以 r 的指数权重</strong>。policy 与 r 一一对应。</p>
+</blockquote>
+<h2 class="section" id="r"><span class="secnum">§</span>第二步：用 π* 反解 r</h2>
+<p>把上式反过来求 r：</p>
+<p>$$
+r(x, y) = \beta \log \frac{\pi^*(y|x)}{\pi_{\text{ref}}(y|x)} + \beta \log Z(x)
+$$</p>
+<p>注意 $\log Z(x)$ 只依赖 x、不依赖 y。</p>
+<h2 class="section" id="bradley-terry"><span class="secnum">§</span>第三步：代入 Bradley-Terry</h2>
+<p>BT 偏好概率：</p>
+<p>$$
+P(y_w \succ y_l \mid x) = \sigma\bigl(r(x, y_w) - r(x, y_l)\bigr)
+$$</p>
+<p>把上面 $r$ 的表达式代入。由于 $\log Z(x)$ 在 $y_w$ 与 $y_l$ 上<strong>相同</strong>，<strong>相减抵消</strong>：</p>
+<p>$$
+P(y_w \succ y_l \mid x) = \sigma\!\left(\beta \log \frac{\pi^*(y_w|x)}{\pi_{\text{ref}}(y_w|x)} - \beta \log \frac{\pi^*(y_l|x)}{\pi_{\text{ref}}(y_l|x)}\right)
+$$</p>
+<p><strong>关键</strong>：偏好概率只依赖于 $\pi^* / \pi_{\text{ref}}$ 的比值——不需要显式 reward！</p>
+<h2 class="section" id="dpo-loss"><span class="secnum">§</span>第四步：DPO loss</h2>
+<p>把 $\pi^*$ 换成可参数化的 $\pi_\theta$，最大化偏好对数据集似然：</p>
+<p>$$
+\boxed{\mathcal{L}_{\text{DPO}}(\theta) = -\mathbb{E}_{(x, y_w, y_l) \sim D} \log \sigma\!\left(\beta \log \frac{\pi_\theta(y_w|x)}{\pi_{\text{ref}}(y_w|x)} - \beta \log \frac{\pi_\theta(y_l|x)}{\pi_{\text{ref}}(y_l|x)}\right)}
+$$</p>
+<p>这就是 DPO loss。漂亮、简单、自洽。</p>
+<h2 class="section" id="_1"><span class="secnum">§</span>物理直观</h2>
+<p>记 <strong>隐式 reward</strong>：</p>
+<p>$$
+\hat r_\theta(x, y) := \beta \log \frac{\pi_\theta(y|x)}{\pi_{\text{ref}}(y|x)}
+$$</p>
+<p>DPO loss 就是「用 $\hat r_\theta$ 替换显式 RM 的 BT loss」：</p>
+<p>$$
+\mathcal{L}_{\text{DPO}} = -\mathbb{E}\bigl[\log \sigma(\hat r_\theta(y_w) - \hat r_\theta(y_l))\bigr]
+$$</p>
+<p>形式上与 Reward Model 训练（第 4.1 节）一模一样——但 reward 不再是显式网络，而是 policy 对 reference 的 log ratio。</p>
+<h2 class="section" id="_2"><span class="secnum">§</span>梯度有什么形态</h2>
+<p>把 $\sigma$ 展开求梯度（论文公式 7）：</p>
+<p>$$
+\nabla_\theta \mathcal{L}_{\text{DPO}} = -\beta \cdot \mathbb{E}\!\left[\underbrace{\sigma(\hat r_\theta(y_l) - \hat r_\theta(y_w))}_{\text{被错误偏好的程度}} \cdot \bigl(\nabla_\theta \log \pi_\theta(y_w|x) - \nabla_\theta \log \pi_\theta(y_l|x)\bigr)\right]
+$$</p>
+<p>直观：
+- 当模型把 $y_w$ 评得已经远高于 $y_l$，$\sigma(\cdot)$ 趋近 0，<strong>自动减小该样本的梯度权重</strong>
+- 这就是 DPO 自动 "重要性 reweighting"，无需 importance sampling</p>
+<h2 class="section" id="dpo"><span class="secnum">§</span>DPO 的两个看似简单实则深刻的优势</h2>
+<h3 id="1-reward-model-reward-hacking">1. 没有显式 reward model = 没有 reward hacking</h3>
+<p>PPO 的本质风险：policy 在 RM 上过拟合（reward hacking）。DPO 直接用 ground truth 偏好对训 policy，<strong>根本没有 reward 这个代理目标可以被 hack</strong>。</p>
+<h3 id="2">2. 离线、稳定、超参少</h3>
+<ul>
+<li><strong>离线</strong>：偏好数据 = 训练数据。无需 rollout，无需 critic。</li>
+<li><strong>稳定</strong>：分类 loss + SGD，与 SFT 几乎一样的训练动力学。</li>
+<li><strong>超参</strong>：只有一个 β（RLHF 的所有 β + ε + γ + λ + ppo_epochs 全消失）。</li>
+</ul>
+<h2 class="section" id="_3"><span class="secnum">§</span>β 的物理含义</h2>
+<p>$$
+\pi_\theta(y|x) \propto \pi_{\text{ref}}(y|x) \exp\!\bigl(\tfrac{1}{\beta} r(x,y)\bigr)
+$$</p>
+<ul>
+<li>β → 0：完全跟随 reward，忽略 reference（强对齐）</li>
+<li>β → ∞：完全跟随 reference，忽略 reward（不动）</li>
+</ul>
+<p>实际取值：β ∈ [0.01, 0.5]。
+- DPO 论文用 0.1
+- 多数后续工作用 0.05-0.1
+- Tülu-3 用 5（数据集分数尺度大时）</p>
+<div class="callout tip"><span class="label">工业实践</span><p>β 是 DPO 唯一关键超参。<strong>经验调法</strong>：
+- 训完看 chosen/rejected 的 log_prob 差异（implicit reward margin）；
+- margin 太小（&lt; 0.5）→ β 调大；
+- margin 太大且模型语言能力下降 → β 调小或加 SFT 正则。</p>
+</div>
+<h2 class="section" id="1likelihood-displacement"><span class="secnum">§</span>失败模式 1：likelihood displacement</h2>
+<p>DPO 论文未充分讨论的现象：训练后 <strong>chosen response 的 log prob 也下降</strong>（只是比 rejected 下降慢）。原因是 DPO 优化的是「差」，不约束绝对值。</p>
+<p>观察：W&amp;B 里 <code>logps/chosen</code> 持续下降不是 bug，而是 DPO 的固有特性。<strong>只要 <code>logps/chosen - logps/rejected</code> 是正且上升</strong>，训练是健康的。</p>
+<h3 id="_4">缓解方法</h3>
+<p>后续论文（IPO, ORPO, Anchored DPO）通过加锚项缓解。<strong>最常见的补丁</strong>：在 DPO loss 上加 SFT loss：</p>
+<p>$$
+\mathcal{L} = \mathcal{L}_{\text{DPO}} + \alpha \cdot \mathcal{L}_{\text{SFT}}(y_w)
+$$</p>
+<p>即「<strong>DPO + 一项 chosen 的 cross-entropy</strong>」。TRL <code>DPOTrainer</code> 通过 <code>rpo_alpha</code> 参数支持，OpenRLHF 在 <code>dpo_trainer</code> 里默认开启 0.1 系数。</p>
+<h2 class="section" id="2reference"><span class="secnum">§</span>失败模式 2：reference 太弱</h2>
+<p>DPO 的隐式 reward 是 $\log \pi_\theta / \pi_{\text{ref}}$。如果 reference 是个 base model（没 SFT），它对任何 token 都给低分，导致 ratio 不稳定。</p>
+<p><strong>结论</strong>：DPO 的 reference 必须用 SFT 模型，<strong>不能</strong> 跳过 SFT 直接做 DPO。</p>
+<h2 class="section" id="3-sft"><span class="secnum">§</span>失败模式 3：偏好数据风格 ≠ SFT 风格</h2>
+<p>如果你的偏好数据的 chosen 是 GPT-4 风格（markdown + 长 + emoji），而 SFT 是 plain text 风格，DPO 会强行把 policy 拉向 GPT-4 风格——但因为偏离 reference 太远，会有 catastrophic forgetting。</p>
+<p><strong>对策</strong>：偏好数据应<strong>从 SFT 模型自身采样</strong>（rejection sampling），保证 distribution 相近。Tülu-3 的"on-policy DPO"就是这个意思。</p>
+<h2 class="section" id="ppo-vs"><span class="secnum">§</span>与 PPO 的等价性 vs 差异</h2>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>等价</th>
+<th>差异</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>优化目标</td>
+<td>✅ 同一个 KL-regularized RLHF 目标</td>
+<td>—</td>
+</tr>
+<tr>
+<td>解</td>
+<td>✅ 最终 $\pi^*$ 相同（在足够数据下）</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Optimizer</td>
+<td>—</td>
+<td>PPO on-policy；DPO off-policy</td>
+</tr>
+<tr>
+<td>探索</td>
+<td>—</td>
+<td>PPO 能探索新分布；DPO 受限于数据</td>
+</tr>
+<tr>
+<td>多次迭代</td>
+<td>—</td>
+<td>PPO 自然迭代；DPO 需 "iterative DPO" 模拟</td>
+</tr>
+</tbody>
+</table>
+<p><strong>实践上 DPO 不完全等价于 PPO</strong>，因为：
+1. 数据是固定的（无新 rollout），损失了"探索"
+2. 数学等价依赖 BT 模型 + 无限数据假设，现实不成立</p>
+<p>但在多数应用（chat assistant），DPO 已能匹敌 PPO，且实现复杂度差一个数量级。</p>
+<h2 class="section" id="dpo_1"><span class="secnum">§</span>一个最简 DPO 实现</h2>
+<div class="codehl"><pre><span></span><code><span class="kn">import</span><span class="w"> </span><span class="nn">torch</span><span class="o">,</span><span class="w"> </span><span class="nn">torch.nn.functional</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">F</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">dpo_loss</span><span class="p">(</span><span class="n">policy</span><span class="p">,</span> <span class="n">ref_policy</span><span class="p">,</span> <span class="n">batch</span><span class="p">,</span> <span class="n">beta</span><span class="o">=</span><span class="mf">0.1</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    batch:</span>
+<span class="sd">      chosen_input_ids   [B, T1]</span>
+<span class="sd">      rejected_input_ids [B, T2]</span>
+<span class="sd">      chosen_labels      [B, T1]   -100 在 prompt 区</span>
+<span class="sd">      rejected_labels    [B, T2]</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="c1"># 策略 log_prob（在 chosen / rejected 上）</span>
+    <span class="n">pi_logp_chosen</span>   <span class="o">=</span> <span class="n">logp_of</span><span class="p">(</span><span class="n">policy</span><span class="p">,</span>     <span class="n">batch</span><span class="p">[</span><span class="s2">&quot;chosen_input_ids&quot;</span><span class="p">],</span>   <span class="n">batch</span><span class="p">[</span><span class="s2">&quot;chosen_labels&quot;</span><span class="p">])</span>
+    <span class="n">pi_logp_rejected</span> <span class="o">=</span> <span class="n">logp_of</span><span class="p">(</span><span class="n">policy</span><span class="p">,</span>     <span class="n">batch</span><span class="p">[</span><span class="s2">&quot;rejected_input_ids&quot;</span><span class="p">],</span> <span class="n">batch</span><span class="p">[</span><span class="s2">&quot;rejected_labels&quot;</span><span class="p">])</span>
+
+    <span class="c1"># 参考 log_prob</span>
+    <span class="k">with</span> <span class="n">torch</span><span class="o">.</span><span class="n">no_grad</span><span class="p">():</span>
+        <span class="n">ref_logp_chosen</span>   <span class="o">=</span> <span class="n">logp_of</span><span class="p">(</span><span class="n">ref_policy</span><span class="p">,</span> <span class="n">batch</span><span class="p">[</span><span class="s2">&quot;chosen_input_ids&quot;</span><span class="p">],</span>   <span class="n">batch</span><span class="p">[</span><span class="s2">&quot;chosen_labels&quot;</span><span class="p">])</span>
+        <span class="n">ref_logp_rejected</span> <span class="o">=</span> <span class="n">logp_of</span><span class="p">(</span><span class="n">ref_policy</span><span class="p">,</span> <span class="n">batch</span><span class="p">[</span><span class="s2">&quot;rejected_input_ids&quot;</span><span class="p">],</span> <span class="n">batch</span><span class="p">[</span><span class="s2">&quot;rejected_labels&quot;</span><span class="p">])</span>
+
+    <span class="c1"># implicit rewards</span>
+    <span class="n">r_chosen</span>   <span class="o">=</span> <span class="n">beta</span> <span class="o">*</span> <span class="p">(</span><span class="n">pi_logp_chosen</span>   <span class="o">-</span> <span class="n">ref_logp_chosen</span><span class="p">)</span>
+    <span class="n">r_rejected</span> <span class="o">=</span> <span class="n">beta</span> <span class="o">*</span> <span class="p">(</span><span class="n">pi_logp_rejected</span> <span class="o">-</span> <span class="n">ref_logp_rejected</span><span class="p">)</span>
+
+    <span class="n">loss</span> <span class="o">=</span> <span class="o">-</span><span class="n">F</span><span class="o">.</span><span class="n">logsigmoid</span><span class="p">(</span><span class="n">r_chosen</span> <span class="o">-</span> <span class="n">r_rejected</span><span class="p">)</span><span class="o">.</span><span class="n">mean</span><span class="p">()</span>
+    <span class="k">return</span> <span class="n">loss</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">logp_of</span><span class="p">(</span><span class="n">model</span><span class="p">,</span> <span class="n">input_ids</span><span class="p">,</span> <span class="n">labels</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;计算 log p(response | prompt)，labels 中 -100 处不计。&quot;&quot;&quot;</span>
+    <span class="n">logits</span> <span class="o">=</span> <span class="n">model</span><span class="p">(</span><span class="n">input_ids</span><span class="p">)</span><span class="o">.</span><span class="n">logits</span><span class="p">[:,</span> <span class="p">:</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span>
+    <span class="n">labels</span> <span class="o">=</span> <span class="n">labels</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">:]</span>
+    <span class="n">log_probs</span> <span class="o">=</span> <span class="n">F</span><span class="o">.</span><span class="n">log_softmax</span><span class="p">(</span><span class="n">logits</span><span class="p">,</span> <span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">mask</span> <span class="o">=</span> <span class="p">(</span><span class="n">labels</span> <span class="o">!=</span> <span class="o">-</span><span class="mi">100</span><span class="p">)</span>
+    <span class="n">labels</span> <span class="o">=</span> <span class="n">labels</span><span class="o">.</span><span class="n">masked_fill</span><span class="p">(</span><span class="o">~</span><span class="n">mask</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+    <span class="n">per_token</span> <span class="o">=</span> <span class="n">log_probs</span><span class="o">.</span><span class="n">gather</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">,</span> <span class="n">labels</span><span class="o">.</span><span class="n">unsqueeze</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">))</span><span class="o">.</span><span class="n">squeeze</span><span class="p">(</span><span class="o">-</span><span class="mi">1</span><span class="p">)</span>
+    <span class="n">per_token</span> <span class="o">=</span> <span class="n">per_token</span> <span class="o">*</span> <span class="n">mask</span>
+    <span class="k">return</span> <span class="n">per_token</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dim</span><span class="o">=-</span><span class="mi">1</span><span class="p">)</span>         <span class="c1"># [B] —— sum over response tokens</span>
+</code></pre></div>
+
+<p>下一节会剖析 TRL 完整版。</p>
+<h2 class="section" id="dpo_2"><span class="secnum">§</span>一个数值例子：DPO 一步更新做了什么</h2>
+<p>设 batch 内一条样本，chosen response 长度 10、rejected 长度 12，初始时 $\pi_\theta = \pi_{\text{ref}}$，所以：</p>
+<div class="codehl"><pre><span></span><code>log π_θ(y_w | x) = log π_ref(y_w | x) = -25.0
+log π_θ(y_l | x) = log π_ref(y_l | x) = -30.0
+
+implicit reward (β=0.1):
+  r_w = 0.1 × (-25 − (-25)) = 0.0
+  r_l = 0.1 × (-30 − (-30)) = 0.0
+
+loss = -log σ(0 - 0) = -log 0.5 ≈ 0.693
+</code></pre></div>
+
+<p>经过一次梯度更新后，假设 policy 对 chosen 的 log_prob 上升 0.2，对 rejected 的 log_prob 下降 0.3：</p>
+<div class="codehl"><pre><span></span><code>log π_θ(y_w | x) = -24.8
+log π_θ(y_l | x) = -30.3
+
+r_w = 0.1 × 0.2  = +0.02
+r_l = 0.1 × -0.3 = -0.03
+
+loss = -log σ(0.02 - (-0.03)) = -log σ(0.05) ≈ 0.668
+</code></pre></div>
+
+<p>loss 从 0.693 降到 0.668，accuracy 从 50% 升到 ~51%。<strong>DPO 的全部训练过程就是这种小步推动的累积。</strong> 一万条样本训完，typical chosen/rejected log-prob 会分开到差 5–10，对应 implicit reward 差 0.5–1.0，accuracy 升至 75-85%。</p>
+<h2 class="section" id="_5"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>论文：Rafailov et al., <em>Direct Preference Optimization: Your Language Model is Secretly a Reward Model</em>, NeurIPS 2023</li>
+<li>论文：Azar et al., <em>A General Theoretical Paradigm to Understand Learning from Human Preferences</em> (IPO), 2023</li>
+<li>论文：Pal et al., <em>Smaug: Fixing Failure Modes of Preference Optimisation with DPO-Positive</em>, 2024</li>
+<li>代码：<code>trl/trainer/dpo_trainer.py</code>（下一节剖析）</li>
+<li>博客：Rafailov, <em>The Story of DPO</em>, 2024（一手作者解读）</li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html"><div class="direction">← 上一节</div><div class="title">5.4 代码剖析：OpenRLHF Ray + vLLM 版 PPO</div></a>
+<a class="next" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html"><div class="direction">下一节 →</div><div class="title">6.2 代码剖析：TRL DPOTrainer</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

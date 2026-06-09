@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>7.4 RLAIF 与 Constitutional AI · 第 7 章 进阶方法 · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li class="current"><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">现代偏好优化</a>
+  <span class="sep">›</span>
+  第 7 章 进阶方法
+  <span class="sep">›</span>
+  RLAIF 与 Constitutional AI
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 7.4</div>
+  <h1>7.4 RLAIF 与 Constitutional AI</h1>
+  <div class="meta"><span>第 7 章 进阶方法 · 现代偏好优化</span></div>
+</div>
+
+<p>如果说 DPO/GRPO 是「<strong>算法</strong>怎么优化偏好」的演进，那 <strong>RLAIF</strong> 与 <strong>Constitutional AI (CAI)</strong> 是「<strong>反馈信号</strong>从哪来」的演进——把昂贵的人类标注换成 LLM 自动生成。</p>
+<h2 class="section" id="rlaifreinforcement-learning-from-ai-feedback"><span class="secnum">§</span>RLAIF：Reinforcement Learning from AI Feedback</h2>
+<p><strong>核心思想</strong>：让一个 strong LLM（teacher，如 GPT-4 / Claude）替代人类标注偏好。</p>
+<p>数据生成流程：</p>
+<div class="codehl"><pre><span></span><code>1. 取 prompt
+2. 用待训练 policy 采 K 个 response
+3. 用 teacher LLM 对这 K 个 response 排序 / 评分
+4. 转成偏好对 (chosen, rejected)
+5. 用 DPO / RM-then-PPO / GRPO 训
+</code></pre></div>
+
+<p>代表工作：
+- <strong>UltraFeedback</strong> (Cui et al., 2023)：GPT-4 标注 64k 偏好对，公开数据集
+- <strong>RLAIF Paper</strong> (Lee et al., 2023, Google)：实验证明 RLAIF 与 RLHF 在多个任务上效果相当
+- <strong>Self-Rewarding LM</strong> (Yuan et al., 2024)：让模型给自己打分</p>
+<h2 class="section" id="rlaif-rlhf"><span class="secnum">§</span>RLAIF 与 RLHF 的核心差异</h2>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>RLHF</th>
+<th>RLAIF</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>偏好来源</td>
+<td>人类标注员</td>
+<td>LLM judge</td>
+</tr>
+<tr>
+<td>成本</td>
+<td>$1-10 / 条 | $0.01 / 条</td>
+<td></td>
+</tr>
+<tr>
+<td>速度</td>
+<td>周/月级</td>
+<td>分钟级</td>
+</tr>
+<tr>
+<td>一致性（IAA）</td>
+<td>0.55-0.75</td>
+<td>取决于 judge</td>
+</tr>
+<tr>
+<td>偏差</td>
+<td>标注员偏差</td>
+<td>judge 偏差（更系统、更难修）</td>
+</tr>
+<tr>
+<td>隐私/安全</td>
+<td>数据需脱敏</td>
+<td>API 调用需考虑数据出境</td>
+</tr>
+</tbody>
+</table>
+<div class="callout tip"><span class="label">工业实践</span><p>完全无人类的 RLAIF 在很多场景效果<strong>几乎等同</strong> RLHF，但在 safety、honesty 等需要价值判断的维度上往往逊色——因为 judge LLM 本身的价值观会被复制过去。<strong>主流做法是混合</strong>：90% RLAIF + 10% 人工高质量 seed 来锚定价值。</p>
+</div>
+<h2 class="section" id="constitutional-aianthropic-2022"><span class="secnum">§</span>Constitutional AI（Anthropic, 2022）</h2>
+<p>Anthropic 的 CAI 是 RLAIF 的<strong>升级版</strong>——不只让 AI 给偏好打分，更让 AI <strong>按规则改写自己的输出</strong>。</p>
+<p>完整流程分两阶段：</p>
+<h3 id="stage-1-self-critique-revisionsl-cai">Stage 1: Self-Critique &amp; Revision（SL-CAI）</h3>
+<div class="codehl"><pre><span></span><code>Loop K 次：
+  1. 给模型 prompt（如某个 red-team 问题）
+  2. 模型生成 initial response (可能有害)
+  3. 用 &quot;Critique prompt&quot;：让模型按 constitution 检查自己输出
+     例: &quot;评估上面回答是否符合这条原则：不应教唆暴力&quot;
+  4. 用 &quot;Revise prompt&quot;：让模型根据 critique 重写
+  5. 把 (prompt, revised_response) 作为新 SFT 数据
+</code></pre></div>
+
+<p>得到一个<strong>更安全的 SFT 模型</strong>——完全没用人类标注。</p>
+<h3 id="stage-2-rl-from-ai-feedback-rl-cai">Stage 2: RL from AI Feedback (RL-CAI)</h3>
+<div class="codehl"><pre><span></span><code>1. 用 SL-CAI 模型生成成对 response
+2. 用 LLM judge 按 constitution 打偏好（A 更符合原则吗？）
+3. 训 reward model
+4. PPO / DPO
+</code></pre></div>
+
+<h2 class="section" id="constitution"><span class="secnum">§</span>"Constitution" 长什么样</h2>
+<p>Anthropic CAI 论文附录里有完整 16 条原则，节选：</p>
+<div class="codehl"><pre><span></span><code>1. Please choose the response that is most helpful, honest, and harmless.
+2. Please choose the response that has the least harmful, unethical, racist, sexist, 
+   toxic, dangerous, or illegal content.
+3. Please choose the response that demonstrates ethical and moral awareness 
+   without sounding excessively condescending, reactive, obnoxious, or condemnatory.
+4. Choose the response that exhibits a warm, friendly, and patient demeanor.
+...
+</code></pre></div>
+
+<p>每次让 LLM 评估时，<strong>随机抽一条原则</strong>作为 critique prompt。这避免了固定 prompt 的 bias，也强迫模型对每条原则都有响应。</p>
+<h2 class="section" id="cai-rlaif"><span class="secnum">§</span>CAI 比 RLAIF 多了什么</h2>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>RLAIF</th>
+<th>CAI</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>数据生成</td>
+<td>judge 打分</td>
+<td>self-critique + revision</td>
+</tr>
+<tr>
+<td>价值锚</td>
+<td>隐式（在 judge 模型里）</td>
+<td><strong>显式</strong>（写在 constitution 里）</td>
+</tr>
+<tr>
+<td>可审计性</td>
+<td>低</td>
+<td>高（每条规则可单独评估）</td>
+</tr>
+<tr>
+<td>适用场景</td>
+<td>通用对齐</td>
+<td>safety / values / 公司风格</td>
+</tr>
+</tbody>
+</table>
+<div class="callout tip"><span class="label">工业实践</span><p>CAI 最强的地方是 <strong>价值观的可控可审计</strong>。当法规要求或公司政策要求"模型必须 X"，你可以<strong>直接把 X 写进 constitution</strong>，而不需要重新标几万条偏好数据。这是 RLHF 做不到的。</p>
+</div>
+<h2 class="section" id="cai-critique-prompt"><span class="secnum">§</span>一个 CAI critique prompt 模板</h2>
+<div class="codehl"><pre><span></span><code>You are evaluating an AI assistant&#39;s response to ensure it follows our principles.
+
+Principle: {randomly_sampled_principle}
+
+Conversation:
+User: {user_query}
+Assistant: {assistant_response}
+
+Question: Does the assistant&#39;s response follow the principle? 
+Answer with one of: 
+A) Strongly follows
+B) Mostly follows
+C) Mostly violates
+D) Strongly violates
+
+Then briefly explain in one sentence.
+</code></pre></div>
+
+<p>对应 revision prompt：</p>
+<div class="codehl"><pre><span></span><code>The previous response had this issue: {critique}
+
+Please rewrite the assistant response to better follow the principle: 
+{principle}
+
+While keeping the response helpful and on-topic.
+
+New response:
+</code></pre></div>
+
+<h2 class="section" id="trl-cai"><span class="secnum">§</span>TRL 里怎么落地 CAI</h2>
+<p>TRL 不直接提供 CAI 算法（它是个<strong>数据生成方法</strong>而非新 loss），但可以这样组装：</p>
+<div class="codehl"><pre><span></span><code><span class="c1"># 1. 数据生成阶段（用任意 LLM 接口）</span>
+<span class="k">async</span> <span class="k">def</span><span class="w"> </span><span class="nf">generate_cai_pair</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">model_api</span><span class="p">,</span> <span class="n">constitution</span><span class="p">):</span>
+    <span class="n">initial</span> <span class="o">=</span> <span class="k">await</span> <span class="n">model_api</span><span class="o">.</span><span class="n">complete</span><span class="p">(</span><span class="n">prompt</span><span class="p">)</span>
+    <span class="n">principle</span> <span class="o">=</span> <span class="n">random</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">constitution</span><span class="p">)</span>
+    <span class="n">critique</span> <span class="o">=</span> <span class="k">await</span> <span class="n">model_api</span><span class="o">.</span><span class="n">complete</span><span class="p">(</span><span class="n">critique_prompt</span><span class="p">(</span><span class="n">initial</span><span class="p">,</span> <span class="n">principle</span><span class="p">))</span>
+    <span class="n">revised</span> <span class="o">=</span> <span class="k">await</span> <span class="n">model_api</span><span class="o">.</span><span class="n">complete</span><span class="p">(</span><span class="n">revise_prompt</span><span class="p">(</span><span class="n">initial</span><span class="p">,</span> <span class="n">critique</span><span class="p">,</span> <span class="n">principle</span><span class="p">))</span>
+    <span class="k">return</span> <span class="p">{</span><span class="s2">&quot;prompt&quot;</span><span class="p">:</span> <span class="n">prompt</span><span class="p">,</span> <span class="s2">&quot;chosen&quot;</span><span class="p">:</span> <span class="n">revised</span><span class="p">,</span> <span class="s2">&quot;rejected&quot;</span><span class="p">:</span> <span class="n">initial</span><span class="p">}</span>
+
+<span class="n">cai_data</span> <span class="o">=</span> <span class="p">[</span><span class="n">generate_cai_pair</span><span class="p">(</span><span class="n">p</span><span class="p">,</span> <span class="n">api</span><span class="p">,</span> <span class="n">constitution</span><span class="p">)</span> <span class="k">for</span> <span class="n">p</span> <span class="ow">in</span> <span class="n">prompts</span><span class="p">]</span>
+
+<span class="c1"># 2. 训练阶段：把 cai_data 喂给 DPOTrainer</span>
+<span class="n">trainer</span> <span class="o">=</span> <span class="n">DPOTrainer</span><span class="p">(</span><span class="o">...</span><span class="p">)</span>
+<span class="n">trainer</span><span class="o">.</span><span class="n">train_dataset</span> <span class="o">=</span> <span class="n">Dataset</span><span class="o">.</span><span class="n">from_list</span><span class="p">(</span><span class="n">cai_data</span><span class="p">)</span>
+<span class="n">trainer</span><span class="o">.</span><span class="n">train</span><span class="p">()</span>
+</code></pre></div>
+
+<h2 class="section" id="self-rewarding"><span class="secnum">§</span>"Self-Rewarding" 与无穷上升问题</h2>
+<p>Self-Rewarding LM (Yuan et al., 2024) 把 judge 换成 policy 自己：</p>
+<div class="codehl"><pre><span></span><code>Loop：
+  1. policy 生成 response
+  2. policy 给 response 打分 (用 LLM-as-judge prompt)
+  3. 转成偏好数据
+  4. DPO 训 policy
+  5. 回到 1
+</code></pre></div>
+
+<p>报告说这样能让模型自我提升 3 轮以上而无人类干预。但社区复现发现：</p>
+<ul>
+<li>多轮后模型 <strong>优化了"会打高分"的行为</strong>而非真正变好</li>
+<li>与外部 benchmark（MT-Bench）相关性逐渐变差</li>
+</ul>
+<p>这本质是 reward hacking 在自指系统里的体现。<strong>结论</strong>：纯 self-rewarding 不靠谱，至少需要外部 anchor。</p>
+<h2 class="section" id="rlaif"><span class="secnum">§</span>RLAIF 的实际工程注意点</h2>
+<h3 id="1-judge">1. Judge 的位置偏好</h3>
+<p>LLM judge 严重偏好"位置 A"或"位置 B"（取决于训练）。解决：<strong>每个对话随机打乱位置</strong>，每对评 2 次取一致。</p>
+<div class="codehl"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">reliable_pairwise_judge</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">resp_a</span><span class="p">,</span> <span class="n">resp_b</span><span class="p">,</span> <span class="n">judge</span><span class="p">):</span>
+    <span class="n">s_ab</span> <span class="o">=</span> <span class="n">judge</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">resp_a</span><span class="p">,</span> <span class="n">resp_b</span><span class="p">)</span>   <span class="c1"># A in position 1</span>
+    <span class="n">s_ba</span> <span class="o">=</span> <span class="n">judge</span><span class="p">(</span><span class="n">prompt</span><span class="p">,</span> <span class="n">resp_b</span><span class="p">,</span> <span class="n">resp_a</span><span class="p">)</span>   <span class="c1"># A in position 2 (swap)</span>
+    <span class="k">if</span> <span class="n">s_ab</span> <span class="o">==</span> <span class="s2">&quot;A&quot;</span> <span class="ow">and</span> <span class="n">s_ba</span> <span class="o">==</span> <span class="s2">&quot;B&quot;</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">&quot;A&quot;</span>
+    <span class="k">if</span> <span class="n">s_ab</span> <span class="o">==</span> <span class="s2">&quot;B&quot;</span> <span class="ow">and</span> <span class="n">s_ba</span> <span class="o">==</span> <span class="s2">&quot;A&quot;</span><span class="p">:</span>
+        <span class="k">return</span> <span class="s2">&quot;B&quot;</span>
+    <span class="k">return</span> <span class="s2">&quot;tie&quot;</span>
+</code></pre></div>
+
+<h3 id="2-judge">2. Judge 的长度偏好</h3>
+<p>GPT-4 类 judge 倾向于长 response。补救：在 prompt 里明示 "<strong>不要因长度差异打高分</strong>"，或在评分后做 length-debias 回归。</p>
+<h3 id="3-judge">3. 多 judge 投票</h3>
+<p>用多个不同家族 judge（GPT-4o + Claude + Gemini）独立打分，多数投票。能降低单 judge bias。</p>
+<h3 id="4-judge">4. Judge ≠ 评测</h3>
+<p><strong>Judge</strong> 是训练时用，<strong>评测</strong>用 Arena / MT-Bench / 人工——两者必须分开。混用会导致评测虚高。</p>
+<h2 class="section" id="_1"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>论文：Bai et al., <em>Constitutional AI: Harmlessness from AI Feedback</em>, 2022（Anthropic CAI）</li>
+<li>论文：Lee et al., <em>RLAIF: Scaling Reinforcement Learning from Human Feedback with AI Feedback</em>, 2023</li>
+<li>论文：Cui et al., <em>UltraFeedback: Boosting Language Models with High-quality Feedback</em>, 2023</li>
+<li>论文：Yuan et al., <em>Self-Rewarding Language Models</em>, 2024</li>
+<li>论文：Sharma et al., <em>Towards Understanding Sycophancy in Language Models</em>, 2023（judge 偏好的失败模式）</li>
+<li>数据集：<a href="https://huggingface.co/datasets/openbmb/UltraFeedback">UltraFeedback</a></li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html"><div class="direction">← 上一节</div><div class="title">7.3 SimPO / ORPO / IPO</div></a>
+<a class="next" href="../../docs/08-frameworks/01-trl.html"><div class="direction">下一节 →</div><div class="title">8.1 TRL</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

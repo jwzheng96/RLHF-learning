@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>1.1 RLHF 是什么、不是什么 · 第 1 章 引言 · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li class="current"><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">引言与基础</a>
+  <span class="sep">›</span>
+  第 1 章 引言
+  <span class="sep">›</span>
+  RLHF 是什么、不是什么
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 1.1</div>
+  <h1>1.1 RLHF 是什么、不是什么</h1>
+  <div class="meta"><span>第 1 章 引言 · 引言与基础</span></div>
+</div>
+
+<h2 class="section" id="_1"><span class="secnum">§</span>一句话定义</h2>
+<blockquote>
+<p><strong>RLHF（Reinforcement Learning from Human Feedback）</strong> 是用「人类对模型输出的偏好」作为奖励信号，对一个已经预训练好的语言模型进行进一步微调的训练范式。</p>
+</blockquote>
+<p>它的产物不是「更聪明」的模型（智商主要在 Pretrain 阶段决定），而是<strong>更听话、更有用、更安全</strong>的模型。</p>
+<h2 class="section" id="pretrain-sft"><span class="secnum">§</span>为什么 Pretrain + SFT 还不够</h2>
+<p>预训练让模型学会了 <strong>next token prediction</strong>——即「在互联网语料分布下，下一个最可能的 token 是什么」。这有两个根本性问题：</p>
+<ol>
+<li><strong>目标错位（Objective Mismatch）</strong>：next token 不等于「对用户有帮助的回答」。模型可能完美预测下一个词，却倾向输出冗长、套话、甚至有害内容。</li>
+<li><strong>多解性（Multi-modal output）</strong>：对一个 prompt，存在大量"合理"的延续，但只有少数是用户真正想要的。SFT 用单一参考答案做 cross-entropy，会强迫模型在不该确定的地方变得过度确定，且无法区分「好」和「更好」。</li>
+</ol>
+<p>SFT 可以缓解但不能根治这两点。RLHF 提供的是 <strong>比较信号（comparative signal）</strong>——告诉模型「A 比 B 好」，而不是「A 是唯一正确答案」。</p>
+<div class="callout tip"><span class="label">工业实践</span><p>实际产线里 SFT 仍然是必须的第一步，因为 RLHF 优化的是「在 SFT 模型周围的小邻域内」分布。SFT 模型烂，RLHF 也救不回来。一个常见经验值：SFT 用 1-10w 条高质量指令数据，RLHF 在此基础上微调。</p>
+</div>
+<h2 class="section" id="rlhf-llm"><span class="secnum">§</span>RLHF 在 LLM 训练全生命周期的位置</h2>
+<pre class="mermaid">flowchart LR
+    A[&quot;Pretrain&lt;br/&gt;TB 级语料&lt;br/&gt;~99% 算力&lt;br/&gt;&lt;i&gt;学知识&lt;/i&gt;&quot;] --&gt;|next-token CE| B[&quot;SFT&lt;br/&gt;1w–100w 指令&lt;br/&gt;~0.5% 算力&lt;br/&gt;&lt;i&gt;学指令格式&lt;/i&gt;&quot;]
+    B --&gt;|偏好对 / 奖励| C[&quot;Alignment&lt;br/&gt;RLHF · DPO · GRPO ...&lt;br/&gt;~0.5% 算力&lt;br/&gt;&lt;i&gt;学人类偏好&lt;/i&gt;&quot;]
+    classDef step fill:#f3f1e8,stroke:#8b1538,stroke-width:1px,color:#2a2723
+    class A,B,C step
+</pre>
+<p>算力占比上，RLHF 远小于预训练，但对最终用户体验的影响极大——这是 ChatGPT 出现后业界突然把 alignment 当成核心竞争力的原因。</p>
+<h2 class="section" id="rlhf-instructgpt"><span class="secnum">§</span>RLHF 的标准三阶段（InstructGPT 范式）</h2>
+<pre class="mermaid">flowchart TB
+    subgraph S1[&quot; Stage 1 · SFT &quot;]
+        B1[&quot;Base Model&quot;] --&gt;|cross-entropy&lt;br/&gt;指令数据| S1out[&quot;π_SFT&quot;]
+    end
+
+    subgraph S2[&quot; Stage 2 · Reward Model &quot;]
+        S1out -.复用为初始化.-&gt; RM[&quot;Reward Model r_φ&quot;]
+        Pref[&quot;偏好对&lt;br/&gt;(prompt, chosen, rejected)&quot;] --&gt;|Bradley-Terry loss| RM
+    end
+
+    subgraph S3[&quot; Stage 3 · PPO &quot;]
+        S1out -.冻结.-&gt; Ref[&quot;π_ref&quot;]
+        S1out --&gt; P[&quot;Policy π_θ&quot;]
+        P --&gt;|rollout 采样| Y[&quot;response y&quot;]
+        Y --&gt;|RM 打分| RM2[&quot;r_φ (frozen)&quot;]
+        RM2 --&gt;|reward| GAE[&quot;GAE / Advantage&quot;]
+        Ref --&gt;|KL penalty| GAE
+        V[&quot;Value V_ψ&quot;] --&gt;|baseline| GAE
+        GAE --&gt;|PPO clip + value loss| P
+    end
+
+    classDef m fill:#f3f1e8,stroke:#8b1538,stroke-width:1px,color:#2a2723
+    class B1,S1out,RM,RM2,Ref,P,Y,V,GAE,Pref m
+</pre>
+<p>四个模型同时存在：
+- <strong>Policy π_θ</strong>：被训练的对象，从 SFT 初始化。
+- <strong>Reference π_ref</strong>：SFT 模型的冻结副本，用于计算 KL 约束。
+- <strong>Reward r_φ</strong>：Stage 2 训出来的，给完整 response 打分。
+- <strong>Value V_ψ</strong>：PPO 的 critic，估计 token-level value，通常从 Reward Model 初始化。</p>
+<div class="callout tip"><span class="label">工业实践</span><p>四模型同框是 PPO RLHF 显存爆炸的根源。<strong>为什么 DPO/GRPO 流行</strong>？就是因为它们消掉了其中一两个模型。这是后面第 6、7 章会反复出现的主线。</p>
+</div>
+<h2 class="section" id="rlhf"><span class="secnum">§</span>RLHF 不是什么</h2>
+<p>为了避免被「RLHF 是万能药」的过度宣传误导：</p>
+<ul>
+<li>❌ RLHF <strong>不会</strong>给模型注入新知识。模型答错事实题，RLHF 救不了，要回去做 SFT 或 RAG。</li>
+<li>❌ RLHF <strong>不能</strong>任意改变模型行为。它只能把概率从 SFT 模型的一种合理输出，挪到另一种合理输出。SFT 阶段没见过的能力，PPO 学不出来。</li>
+<li>❌ RLHF <strong>不只是</strong> PPO。今天的产线里，DPO / GRPO / KTO / RLAIF 是同等重要的选项，PPO 反而因为成本最高而在缩减。</li>
+<li>❌ Reward Model <strong>不是</strong>人类偏好的真理。它只是一个可能被 hacked 的代理目标，详见 <a href="../10-evaluation/01-reward-hacking.md">10.1 Reward Hacking</a>。</li>
+</ul>
+<h2 class="section" id="_2"><span class="secnum">§</span>一个最小心智模型</h2>
+<p>一句话总结：</p>
+<blockquote>
+<p><strong>RLHF = 用一个学到的 reward function r_φ，约束在原 SFT policy 的 KL 邻域内做策略优化。</strong></p>
+</blockquote>
+<p>这句话对应的目标函数：</p>
+<p>$$
+\max_{\pi_\theta} \; \mathbb{E}_{x \sim D,\; y \sim \pi_\theta(\cdot|x)} \bigl[ r_\phi(x, y) \bigr] - \beta \cdot \mathrm{KL}\bigl[\pi_\theta(\cdot|x) \,\|\, \pi_{\mathrm{ref}}(\cdot|x)\bigr]
+$$</p>
+<p>后面几乎所有算法——PPO、DPO、GRPO——都是在解这个同一个目标，只是解法不同。第 6.1 节会用代数证明 DPO 和 RLHF 解的是同一个 $\pi^*$。</p>
+<h2 class="section" id="_3"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>论文：Ouyang et al., <em>Training language models to follow instructions with human feedback</em>, 2022（InstructGPT 原文）</li>
+<li>论文：Christiano et al., <em>Deep reinforcement learning from human preferences</em>, 2017（RLHF 早期工作）</li>
+<li>综述：Kaufmann et al., <em>A Survey of Reinforcement Learning from Human Feedback</em>, 2023</li>
+<li>博客：Lambert et al., <em>Illustrating Reinforcement Learning from Human Feedback</em>, HuggingFace Blog, 2022</li>
+</ul>
+
+<div class="chapter-foot">
+<a class="disabled"><div class="direction">—</div><div class="title">—</div></a>
+<a class="next" href="../../docs/01-introduction/02-history.html"><div class="direction">下一节 →</div><div class="title">1.2 简史：从 InstructGPT 到 GRPO</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

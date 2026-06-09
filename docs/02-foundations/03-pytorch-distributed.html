@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>2.3 分布式训练与显存模型 · 第 2 章 基础回顾 · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li class="current"><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">引言与基础</a>
+  <span class="sep">›</span>
+  第 2 章 基础回顾
+  <span class="sep">›</span>
+  分布式训练与显存模型
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 2.3</div>
+  <h1>2.3 分布式训练与显存模型</h1>
+  <div class="meta"><span>第 2 章 基础回顾 · 引言与基础</span></div>
+</div>
+
+<p>RLHF 是显存大户——同时存四个模型，再加 rollout、KV cache、优化器状态。下面给出一份能算清「这台机器能不能跑」的心智模型。</p>
+<h2 class="section" id="_1"><span class="secnum">§</span>显存账本：先把数字算明白</h2>
+<p>对于一个 N 参数的模型，BF16 训练时的显存大致是：</p>
+<table>
+<thead>
+<tr>
+<th>项目</th>
+<th>占用（每参数）</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>模型权重 (BF16)</td>
+<td>2 bytes</td>
+</tr>
+<tr>
+<td>梯度 (BF16 或 FP32)</td>
+<td>2 或 4 bytes</td>
+</tr>
+<tr>
+<td>Adam 优化器状态 (FP32 × 2)</td>
+<td>8 bytes</td>
+</tr>
+<tr>
+<td>激活 (与 batch / seq_len 有关)</td>
+<td>视情况</td>
+</tr>
+</tbody>
+</table>
+<p><strong>一个简单口诀</strong>：BF16 训练，参数量 × 16 bytes ≈ 主要权重相关开销（不含激活）。</p>
+<p>例：7B 模型 → 7 × 10^9 × 16 ≈ 112 GB。一张 80G H100 装不下。</p>
+<p>这就是为什么所有 ≥7B 的训练都要分布式。</p>
+<h2 class="section" id="dp-tp-pp"><span class="secnum">§</span>三种并行：DP / TP / PP</h2>
+<h3 id="data-paralleldp">Data Parallel（DP）</h3>
+<p>每张卡持有完整模型副本，输入数据切片。简单粗暴。</p>
+<ul>
+<li>✅ 实现简单</li>
+<li>❌ 显存不省，模型必须能在单卡放下</li>
+</ul>
+<h3 id="tensor-paralleltp-megatron-style">Tensor Parallel（TP，又叫 Megatron-style）</h3>
+<p>把矩阵乘法按列/行切分。每张卡只持有权重的一部分。</p>
+<pre class="diagram">Y = X @ W
+       ┌─────────┐
+   W = │ W1 │ W2 │   ← 按列切，每卡存一半
+       └─────────┘
+
+GPU0: Y1 = X @ W1
+GPU1: Y2 = X @ W2
+       all-gather → Y
+</pre>
+
+<ul>
+<li>✅ 单层显存均分</li>
+<li>❌ 通信量高（每层 all-reduce），要求高速互联（NVLink）</li>
+<li>❌ 实现复杂，需要改模型代码</li>
+</ul>
+<p>适合 <strong>节点内（intra-node）</strong> 的强连接 GPU。</p>
+<h3 id="pipeline-parallelpp">Pipeline Parallel（PP）</h3>
+<p>模型按层切分，不同卡负责不同层段，前向后向像流水线。</p>
+<pre class="diagram">GPU0: Layer 1-8   →  GPU1: Layer 9-16  →  GPU2: Layer 17-24  →  GPU3: Layer 25-32
+</pre>
+
+<ul>
+<li>✅ 通信量小（只在 stage 边界传 activation）</li>
+<li>❌ Bubble（流水线空泡），要靠 micro-batching 摊薄</li>
+<li>❌ Batch size 必须够大</li>
+</ul>
+<p>适合 <strong>跨节点（inter-node）</strong> 的弱连接 GPU。</p>
+<h3 id="3d">三者结合：3D 并行</h3>
+<p>实际 70B+ 训练 = TP（节点内 8 卡） × PP（节点间） × DP（多组节点）。</p>
+<h2 class="section" id="zerodeepspeed"><span class="secnum">§</span>ZeRO：DeepSpeed 的杀手锏</h2>
+<p>ZeRO 不是新并行维度，而是把 <strong>DP 模式下的冗余消除掉</strong>。三个 stage：</p>
+<table>
+<thead>
+<tr>
+<th>Stage</th>
+<th>切分对象</th>
+<th>显存节省</th>
+<th>通信开销</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>ZeRO-1</td>
+<td>优化器状态</td>
+<td>~4x</td>
+<td>与 DP 同</td>
+</tr>
+<tr>
+<td>ZeRO-2</td>
+<td>+ 梯度</td>
+<td>~8x</td>
+<td>略增</td>
+</tr>
+<tr>
+<td>ZeRO-3</td>
+<td>+ 模型权重</td>
+<td>~Nx (N = world size)</td>
+<td>显著增（每次前向都要 gather）</td>
+</tr>
+</tbody>
+</table>
+<p><strong>ZeRO-3 的关键思想</strong>：每张卡只持有 1/N 的权重；前向时 layer-by-layer 临时 gather，用完即释放。</p>
+<p><strong>ZeRO-Offload</strong>：把优化器状态放到 CPU RAM。代价是更新慢，但能在 24G 卡上微调 13B 模型。</p>
+<div class="callout tip"><span class="label">工业实践</span><p>- <strong>&lt; 7B 模型</strong>：ZeRO-2 + 多卡 DP 通常最快。
+- <strong>7B – 30B</strong>：ZeRO-3 几乎必选。
+- <strong>&gt; 30B</strong>：ZeRO-3 + TP（用 Megatron-DeepSpeed 或 OpenRLHF）。
+- <strong>资源紧张</strong>：ZeRO-3 + offload，性能下降 30-50% 但能跑通。</p>
+</div>
+<h2 class="section" id="fsdppytorch"><span class="secnum">§</span>FSDP：PyTorch 原生方案</h2>
+<p>FSDP（Fully Sharded Data Parallel）是 PyTorch 官方对标 ZeRO-3 的实现，思想几乎一致：sharding + 临时 gather。</p>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>ZeRO (DeepSpeed)</th>
+<th>FSDP (PyTorch)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>实现成熟度</td>
+<td>老，社区生态广</td>
+<td>新，越来越好</td>
+</tr>
+<tr>
+<td>调参直观</td>
+<td>中等</td>
+<td>直观</td>
+</tr>
+<tr>
+<td>与 HuggingFace Accelerate 集成</td>
+<td>很好</td>
+<td>很好</td>
+</tr>
+<tr>
+<td>与 Megatron-TP 结合</td>
+<td>有 Megatron-DeepSpeed</td>
+<td>较弱</td>
+</tr>
+</tbody>
+</table>
+<p>2024 年后 FSDP2 引入了更好的可组合性，veRL / OpenRLHF 都开始原生支持 FSDP backend。</p>
+<h2 class="section" id="rlhf"><span class="secnum">§</span>RLHF 的显存大坑</h2>
+<p>RLHF 与普通 SFT 的显存差异在哪？</p>
+<pre class="diagram">SFT 显存 =  policy(权重+梯度+优化器)  +  激活
+            ────────────────────────
+                   ~16N bytes
+
+PPO 显存 =  policy(权重+梯度+优化器)            ← 训练
+         +  reference(只权重)                  ← 推理，可不分布
+         +  reward(只权重)                     ← 推理
+         +  value(权重+梯度+优化器)              ← 训练
+         +  rollout 临时 KV cache             ← generate 时巨大
+         +  PPO 多 epoch 缓存的 log_probs 等
+</pre>
+
+<p><strong>对策</strong>（按效果排序）：</p>
+<ol>
+<li><strong>vLLM 接管 rollout</strong>：把 policy 权重定期同步给 vLLM，让 vLLM 用 PagedAttention 高效采样。Rollout 阶段 policy 在训练侧可以不分配 KV cache。详见 <a href="../09-engineering/03-vllm-rollout.md">9.3</a>。</li>
+<li><strong>Reference / Reward 共置</strong>：让 reference 和 reward 用同一进程组，CPU offload 或 quantize 到 INT8。OpenRLHF 默认这么做。</li>
+<li><strong>LoRA</strong>：只训 LoRA adapter，base 共享给 reference。Reference 即 "policy with adapter disabled"。详见 <a href="../09-engineering/02-lora-peft.md">9.2</a>。</li>
+<li><strong>去 critic（GRPO）</strong>：直接去掉 value 模型，省一份训练显存。</li>
+</ol>
+<h2 class="section" id="_2"><span class="secnum">§</span>几个必须监控的指标</h2>
+<p>跑 RLHF 时，TensorBoard / W&amp;B 一定要看：</p>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th>健康范围</th>
+<th>异常含义</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>train/kl</code></td>
+<td>5 – 30（per response）</td>
+<td>太高：reward hacking；太低：模型没动</td>
+</tr>
+<tr>
+<td><code>train/reward_mean</code></td>
+<td>平稳上升</td>
+<td>飙升后回落：reward hacking</td>
+</tr>
+<tr>
+<td><code>train/policy_loss</code></td>
+<td>接近 0 振荡</td>
+<td>持续负或正：clip 失效</td>
+</tr>
+<tr>
+<td><code>train/value_loss</code></td>
+<td>平稳下降</td>
+<td>不降：value 学不动，critic 初始化问题</td>
+</tr>
+<tr>
+<td><code>train/clip_fraction</code></td>
+<td>0.1 – 0.3</td>
+<td>&gt; 0.5：学习率/βKL 配错</td>
+</tr>
+<tr>
+<td><code>train/grad_norm</code></td>
+<td>0.1 – 10</td>
+<td>&gt; 100：要 clip；&lt; 0.01：梯度消失</td>
+</tr>
+<tr>
+<td>GPU 利用率</td>
+<td>&gt; 70%</td>
+<td>&lt; 40%：rollout / training 不平衡</td>
+</tr>
+</tbody>
+</table>
+<div class="callout tip"><span class="label">工业实践</span><p>实战中 <strong>70% 的 RLHF 失败</strong> 在前 1000 step 就能从指标看出来。建议养成"前 100 step 必看图"的习惯，发现异常立刻停，比等几小时再看要省很多算力。</p>
+</div>
+<h2 class="section" id="_3"><span class="secnum">§</span>单机多卡的最小启动模板</h2>
+<div class="codehl"><pre><span></span><code><span class="c1"># 用 accelerate 启动 4 卡 ZeRO-3 训练</span>
+accelerate<span class="w"> </span>launch<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--config_file<span class="w"> </span>accelerate_configs/deepspeed_zero3.yaml<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--num_processes<span class="w"> </span><span class="m">4</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>train_ppo.py<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--model_name<span class="w"> </span>Qwen/Qwen2.5-1.5B-Instruct<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--learning_rate<span class="w"> </span>1e-6<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>...
+</code></pre></div>
+
+<p>对应 <code>accelerate_configs/deepspeed_zero3.yaml</code>：</p>
+<div class="codehl"><pre><span></span><code><span class="nt">compute_environment</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">LOCAL_MACHINE</span>
+<span class="nt">deepspeed_config</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">deepspeed_multinode_launcher</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">standard</span>
+<span class="w">  </span><span class="nt">zero3_init_flag</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">  </span><span class="nt">zero3_save_16bit_model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">  </span><span class="nt">zero_stage</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+<span class="nt">distributed_type</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">DEEPSPEED</span>
+<span class="nt">mixed_precision</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">bf16</span>
+<span class="nt">num_machines</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span>
+<span class="nt">num_processes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4</span>
+</code></pre></div>
+
+<h2 class="section" id="_4"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>论文：Rajbhandari et al., <em>ZeRO: Memory Optimizations Toward Training Trillion Parameter Models</em>, 2020</li>
+<li>论文：Korthikanti et al., <em>Reducing Activation Recomputation in Large Transformer Models</em>, 2022（重计算策略）</li>
+<li>博客：HuggingFace, <em>Performance and Scalability: How to fit a bigger model and train it faster</em></li>
+<li>代码：<code>deepspeed/runtime/zero/stage3.py</code>（ZeRO-3 partition_parameters）</li>
+<li>代码：<code>torch/distributed/fsdp/fully_sharded_data_parallel.py</code>（FSDP 主类）</li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/02-foundations/02-rl-basics.html"><div class="direction">← 上一节</div><div class="title">2.2 强化学习关键概念</div></a>
+<a class="next" href="../../docs/03-sft/01-sft-theory.html"><div class="direction">下一节 →</div><div class="title">3.1 SFT 的目标与损失</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>5.2 RLHF 中的 PPO：四模型架构与 KL 约束 · 第 5 章 PPO · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li class="current"><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">三阶段范式</a>
+  <span class="sep">›</span>
+  第 5 章 PPO
+  <span class="sep">›</span>
+  RLHF 中的 PPO：四模型架构与 KL 约束
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 5.2</div>
+  <h1>5.2 RLHF 中的 PPO：四模型架构与 KL 约束</h1>
+  <div class="meta"><span>第 5 章 PPO · 三阶段范式</span></div>
+</div>
+
+<p>通用 PPO 上节讲完了。本节专门讲 LLM RLHF 里 PPO 的特殊设计：四模型架构、reward shaping、token-level vs sequence-level。</p>
+<h2 class="section" id="_1"><span class="secnum">§</span>四模型架构</h2>
+<pre class="mermaid">flowchart TB
+    D[&quot;Prompt 池 D&quot;] --&gt;|sample x| P[&quot;Policy π_θ&lt;br/&gt;&lt;i&gt;训练中&lt;/i&gt;&quot;]
+    P --&gt;|generate y| Y[&quot;response y&quot;]
+    Y --&gt; RM[&quot;Reward r_φ&lt;br/&gt;&lt;i&gt;冻结&lt;/i&gt;&quot;]
+    P --&gt;|log π_θ(y_t)| KL[/&quot;KL = log π_θ − log π_ref&quot;/]
+    Ref[&quot;Reference π_ref&lt;br/&gt;&lt;i&gt;冻结，SFT 初始化&lt;/i&gt;&quot;] --&gt;|log π_ref(y_t)| KL
+    KL --&gt;|per-token KL penalty| Shape[&quot;reward shaping&quot;]
+    RM --&gt;|scalar r(x,y)| Shape
+    V[&quot;Value V_ψ&lt;br/&gt;&lt;i&gt;训练中&lt;/i&gt;&quot;] --&gt;|V(x, y_&lt;t)| GAE
+    Shape --&gt;|token-level reward| GAE[&quot;GAE → advantage A_t&quot;]
+    GAE --&gt;|clip surrogate| Loss[&quot;PPO loss&quot;]
+    Loss --&gt;|backprop| P
+    Loss --&gt;|backprop| V
+    classDef m fill:#f3f1e8,stroke:#8b1538,stroke-width:1px,color:#2a2723
+    classDef froz fill:#e9e6d9,stroke:#807c70,color:#4d4a44
+    class D,P,Y,V,GAE,Shape,Loss,KL m
+    class Ref,RM froz
+</pre>
+<p>四个模型各司其职：</p>
+<table>
+<thead>
+<tr>
+<th>模型</th>
+<th>初始化</th>
+<th>是否训练</th>
+<th>作用</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Policy π_θ</td>
+<td>SFT model</td>
+<td>✅</td>
+<td>被优化的对象</td>
+</tr>
+<tr>
+<td>Reference π_ref</td>
+<td>SFT model</td>
+<td>❌</td>
+<td>KL 锚点</td>
+</tr>
+<tr>
+<td>Reward r_φ</td>
+<td>RM (第 4 章训出)</td>
+<td>❌</td>
+<td>给完整 response 打分</td>
+</tr>
+<tr>
+<td>Value V_ψ</td>
+<td>通常用 RM 初始化</td>
+<td>✅</td>
+<td>GAE 的 baseline</td>
+</tr>
+</tbody>
+</table>
+<div class="callout tip"><span class="label">工业实践</span><p><strong>Value model 用 RM 初始化</strong> 是个常见做法，因为：
+1. RM 已经学过把 response 映射到标量
+2. 共用 backbone 节省一份训练
+但也有研究表明，让 value 完全独立训反而更稳。这是个仍在争论的实现细节。</p>
+</div>
+<h2 class="section" id="reward-shapingtoken-level-reward"><span class="secnum">§</span>Reward shaping：token-level reward</h2>
+<p>reward model 给的是 sequence-level scalar，但 PPO 需要 token-level rewards 做 GAE。怎么转？</p>
+<p><strong>标准做法</strong>：</p>
+<p>$$
+r_t = \begin{cases}
+-\beta \cdot \log\dfrac{\pi_\theta(y_t|x, y_{&lt;t})}{\pi_{\text{ref}}(y_t|x, y_{&lt;t})} &amp; t &lt; T \\[2pt]
+r_\phi(x, y) - \beta \cdot \log\dfrac{\pi_\theta(y_t|x, y_{&lt;t})}{\pi_{\text{ref}}(y_t|x, y_{&lt;t})} &amp; t = T
+\end{cases}
+$$</p>
+<p>人话：
+- 每一步 token 都收到一个小的 <strong>KL penalty</strong>（policy 偏离 reference 越远，惩罚越大）
+- 最后一个 token 额外加上 reward model 的分数</p>
+<p>这个设计有两个意义：
+1. KL 是 dense reward，给 value 一个连续学习信号（否则 GAE 几乎全靠 r_φ 这个稀疏信号）
+2. 实现了 RLHF 目标里的 KL 约束项</p>
+<div class="callout tip"><span class="label">工业实践</span><p>β 的取值需要监控 <strong>每条 response 的总 KL</strong>（不是 per-token），常见健康范围 5-30。InstructGPT β=0.02 对应总 KL 在 10 左右；Tülu-3 用 0.05。如果你的 response 长度比 InstructGPT 长得多（如长 CoT），β 要相应调小。</p>
+</div>
+<h2 class="section" id="trl"><span class="secnum">§</span>TRL 的实现（精简）</h2>
+<p><code>trl/trainer/ppo_trainer.py</code> 中 <code>_compute_rewards</code>：</p>
+<div class="codehl"><pre><span></span><code><span class="k">def</span><span class="w"> </span><span class="nf">_compute_rewards</span><span class="p">(</span><span class="n">scores</span><span class="p">,</span> <span class="n">log_probs</span><span class="p">,</span> <span class="n">ref_log_probs</span><span class="p">,</span> <span class="n">masks</span><span class="p">):</span>
+<span class="w">    </span><span class="sd">&quot;&quot;&quot;</span>
+<span class="sd">    scores:        [B]        reward model 分</span>
+<span class="sd">    log_probs:     [B, T]     当前 policy 的 log p</span>
+<span class="sd">    ref_log_probs: [B, T]     reference 的 log p</span>
+<span class="sd">    masks:         [B, T]     response 部分为 1，prompt 部分为 0</span>
+<span class="sd">    &quot;&quot;&quot;</span>
+    <span class="n">kl</span> <span class="o">=</span> <span class="n">log_probs</span> <span class="o">-</span> <span class="n">ref_log_probs</span>            <span class="c1"># per-token KL</span>
+    <span class="n">non_score_reward</span> <span class="o">=</span> <span class="o">-</span><span class="bp">self</span><span class="o">.</span><span class="n">kl_coef</span> <span class="o">*</span> <span class="n">kl</span>     <span class="c1"># [B, T]</span>
+
+    <span class="n">rewards</span> <span class="o">=</span> <span class="n">non_score_reward</span><span class="o">.</span><span class="n">clone</span><span class="p">()</span>
+    <span class="c1"># 找到每条 response 的最后一个 token，加上 score</span>
+    <span class="n">last_idx</span> <span class="o">=</span> <span class="n">masks</span><span class="o">.</span><span class="n">sum</span><span class="p">(</span><span class="n">dim</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span><span class="o">.</span><span class="n">long</span><span class="p">()</span> <span class="o">-</span> <span class="mi">1</span>    <span class="c1"># [B]</span>
+    <span class="n">rewards</span><span class="p">[</span><span class="n">torch</span><span class="o">.</span><span class="n">arange</span><span class="p">(</span><span class="n">B</span><span class="p">),</span> <span class="n">last_idx</span><span class="p">]</span> <span class="o">+=</span> <span class="n">scores</span>
+
+    <span class="k">return</span> <span class="n">rewards</span><span class="p">,</span> <span class="n">non_score_reward</span><span class="p">,</span> <span class="n">kl</span>
+</code></pre></div>
+
+<p>之后送给 GAE 计算 advantage。</p>
+<h2 class="section" id="ppo-steptrl-ppotrainerstep"><span class="secnum">§</span>完整 PPO step（TRL <code>PPOTrainer.step</code>）</h2>
+<p>伪代码版完整流程：</p>
+<pre class="diagram">def step(self, prompts):
+    # 1. Rollout
+    responses, log_probs_old = self.policy.generate(prompts, sample=True, return_log_probs=True)
+
+    # 2. 计算 reference log prob
+    with torch.no_grad():
+        ref_log_probs = self.ref_model(prompts, responses)
+
+    # 3. Reward score
+    with torch.no_grad():
+        scores = self.reward_model(prompts, responses)            # [B]
+
+    # 4. Value 估计（当前 policy 看法）
+    with torch.no_grad():
+        values_old = self.value_model(prompts, responses)         # [B, T]
+
+    # 5. Reward shaping → GAE
+    rewards, _, kl = self._compute_rewards(scores, log_probs_old, ref_log_probs, masks)
+    advantages, returns = self._compute_advantages(rewards, values_old, masks)
+
+    # 6. PPO inner-loop
+    for epoch in range(self.ppo_epochs):
+        for mb in minibatches(...):
+            log_probs_new = self.policy(prompts_mb, responses_mb)
+            values_new    = self.value_model(prompts_mb, responses_mb)
+
+            ratio = (log_probs_new - log_probs_old_mb).exp()
+            pg1 = ratio * advantages_mb
+            pg2 = torch.clamp(ratio, 1 - eps, 1 + eps) * advantages_mb
+            pg_loss = -torch.min(pg1, pg2).mean()
+
+            vf_loss = 0.5 * (values_new - returns_mb).pow(2).mean()
+
+            loss = pg_loss + self.vf_coef * vf_loss
+            loss.backward()
+            self.optimizer.step()
+            self.optimizer.zero_grad()
+
+    return {&quot;kl&quot;: kl.mean(), &quot;reward&quot;: scores.mean(), ...}
+</pre>
+
+<p>下一节会逐行剖析真实 TRL 源码。</p>
+<h2 class="section" id="value-clipping-reward-whitening"><span class="secnum">§</span>Value clipping 与 reward whitening</h2>
+<p>两个工程优化，效果显著：</p>
+<h3 id="value-clipping">Value clipping</h3>
+<p>类似 policy clip，防止 value 更新太猛：</p>
+<p>$$
+\mathcal{L}^{\text{VF-clip}} = \max\bigl((V_\psi - R)^2, \;(\mathrm{clip}(V_\psi, V_\text{old} \pm \epsilon_{\text{vf}}) - R)^2\bigr)
+$$</p>
+<p>TRL 默认开启，<code>cliprange_value=0.2</code>。</p>
+<h3 id="reward-whitening">Reward whitening</h3>
+<p>把 reward / advantage 标准化（减均值除标准差），让训练稳定：</p>
+<div class="codehl"><pre><span></span><code><span class="n">advantages</span> <span class="o">=</span> <span class="p">(</span><span class="n">advantages</span> <span class="o">-</span> <span class="n">advantages</span><span class="o">.</span><span class="n">mean</span><span class="p">())</span> <span class="o">/</span> <span class="p">(</span><span class="n">advantages</span><span class="o">.</span><span class="n">std</span><span class="p">()</span> <span class="o">+</span> <span class="mf">1e-8</span><span class="p">)</span>
+</code></pre></div>
+
+<p>TRL <code>whiten_rewards=False</code> 默认关；OpenRLHF 默认 <code>advantage_normalize=True</code>。多数实践推荐开。</p>
+<h2 class="section" id="kl-adaptive-kl"><span class="secnum">§</span>KL 系数自适应（Adaptive KL）</h2>
+<p>InstructGPT 原文用 adaptive KL：监控当前 KL，离目标值（如 6）远了就调整 β。</p>
+<div class="codehl"><pre><span></span><code><span class="c1"># 简化版</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">update_kl_coef</span><span class="p">(</span><span class="n">kl_current</span><span class="p">,</span> <span class="n">target</span><span class="o">=</span><span class="mf">6.0</span><span class="p">,</span> <span class="n">horizon</span><span class="o">=</span><span class="mi">10000</span><span class="p">):</span>
+    <span class="n">proportional_error</span> <span class="o">=</span> <span class="p">(</span><span class="n">kl_current</span> <span class="o">-</span> <span class="n">target</span><span class="p">)</span> <span class="o">/</span> <span class="n">target</span>
+    <span class="n">proportional_error</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">proportional_error</span><span class="p">,</span> <span class="o">-</span><span class="mf">0.2</span><span class="p">,</span> <span class="mf">0.2</span><span class="p">)</span>
+    <span class="n">multiplier</span> <span class="o">=</span> <span class="mi">1</span> <span class="o">+</span> <span class="n">proportional_error</span> <span class="o">*</span> <span class="p">(</span><span class="n">step</span> <span class="o">/</span> <span class="n">horizon</span><span class="p">)</span>
+    <span class="bp">self</span><span class="o">.</span><span class="n">kl_coef</span> <span class="o">*=</span> <span class="n">multiplier</span>
+</code></pre></div>
+
+<p>TRL 的 <code>AdaptiveKLController</code> 实现了这个；OpenRLHF 通常用固定 β。两种都有人用，固定的更简单，调好之后稳定性可以接受。</p>
+<h2 class="section" id="_2"><span class="secnum">§</span>监控指标完整版</h2>
+<p>PPO 训练时建议监控的指标列表（不监控的话 debug 是地狱）：</p>
+<table>
+<thead>
+<tr>
+<th>指标</th>
+<th>健康范围</th>
+<th>异常</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kl_mean</code> (per response)</td>
+<td>5 – 30</td>
+<td>&gt;50：reward hacking 苗头</td>
+</tr>
+<tr>
+<td><code>reward_mean</code></td>
+<td>平稳上升</td>
+<td>飙后跌：hacking 已发生</td>
+</tr>
+<tr>
+<td><code>value_loss</code></td>
+<td>平稳下降</td>
+<td>不降：value 学不动</td>
+</tr>
+<tr>
+<td><code>policy_loss</code></td>
+<td>在 0 附近振荡</td>
+<td>持续负：欠拟合</td>
+</tr>
+<tr>
+<td><code>clip_frac</code></td>
+<td>0.1 – 0.3</td>
+<td>&gt;0.5：LR 太大或 ε 太小</td>
+</tr>
+<tr>
+<td><code>entropy</code></td>
+<td>缓慢下降</td>
+<td>骤降：策略坍塌</td>
+</tr>
+<tr>
+<td><code>approx_kl</code> (per token)</td>
+<td>&lt; 0.02</td>
+<td>&gt;0.05：单步走太远</td>
+</tr>
+<tr>
+<td><code>response_length_mean</code></td>
+<td>稳定或可控变化</td>
+<td>突然暴涨：可能在 hack RM 的 length bias</td>
+</tr>
+</tbody>
+</table>
+<div class="callout tip"><span class="label">工业实践</span><p><strong>Response length 暴涨</strong> 是最经典的 reward hacking 信号——RM 偏好长回答，PPO 就训出越来越长的废话。看到 mean_length 翻倍要立刻检查。详见 <a href="../10-evaluation/01-reward-hacking.md">10.1 reward hacking</a>。</p>
+</div>
+<h2 class="section" id="4-7b"><span class="secnum">§</span>显存与算力账本（4 模型 7B）</h2>
+<p>粗略计算（BF16 训练，A100 80G）：</p>
+<div class="codehl"><pre><span></span><code>Policy:    7B × 16 bytes = 112 GB    (用 ZeRO-3 + 8 卡 = 14 GB/卡)
+Reference: 7B × 2  bytes = 14  GB    (单卡放下，不分布)
+Reward:    7B × 2  bytes = 14  GB    (单卡放下)
+Value:     7B × 16 bytes = 112 GB    (用 ZeRO-3 + 8 卡 = 14 GB/卡)
+
+Per-card: ~14 (policy) + ~14 (value) + ~14 (ref) + ~14 (reward) = 56 GB 权重相关
++ Activation + KV cache + 缓存的 log_probs/values = 20-30 GB
++ Generation 时的 KV cache (用 vLLM 解决) = 另存
+</code></pre></div>
+
+<p>8 卡 80G 跑 7B PPO，<strong>没有 vLLM 几乎不可能</strong>——generation 的 KV cache 会把激活区挤爆。</p>
+<h2 class="section" id="_3"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>论文：Ouyang et al., <em>Training language models to follow instructions with human feedback</em>（InstructGPT），2022（PPO + RLHF 的范式定型）</li>
+<li>论文：Zheng et al., <em>Secrets of RLHF in Large Language Models Part I: PPO</em>, 2023（详细工程剖析）</li>
+<li>代码：<code>trl/trainer/ppo_trainer.py</code>（下一节剖析）</li>
+<li>代码：<code>openrlhf/trainer/ppo_trainer.py</code>（5.4 节剖析）</li>
+<li>博客：<a href="https://iclr-blog-track.github.io/2022/03/25/ppo-implementation-details/">The 37 Implementation Details of PPO</a></li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/05-ppo/01-ppo-theory.html"><div class="direction">← 上一节</div><div class="title">5.1 从 Policy Gradient 到 PPO</div></a>
+<a class="next" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html"><div class="direction">下一节 →</div><div class="title">5.3 代码剖析：TRL PPOTrainer</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>

@@ -1,0 +1,83 @@
+/* ============================================================
+   Code highlighting overrides (palette tuned for the book theme)
+   These extend assets/style.css; load order matters: style.css first,
+   then code.css so these rules win for code tokens.
+   ============================================================ */
+
+/* Fenced code block container — codehilite wraps as <div class="codehl">. */
+.codehl {
+  background: var(--bg-code);
+  border: 1px solid var(--border-soft);
+  border-radius: 5px;
+  padding: 14px 18px;
+  overflow-x: auto;
+  margin: 20px 0;
+  font-size: 13px;
+  line-height: 1.55;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+}
+.codehl pre {
+  background: none;
+  border: none;
+  margin: 0;
+  padding: 0;
+  box-shadow: none;
+  font-family: ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", monospace;
+}
+.codehl pre code { padding: 0; background: none; border: none; }
+
+/* Pygments token classes — overridden onto our book palette. */
+.codehl .hll { background-color: #ffffcc }
+.codehl .c, .codehl .ch, .codehl .cm, .codehl .cpf, .codehl .c1, .codehl .cs   { color: #807c70; font-style: italic } /* comments */
+.codehl .cp                                                                   { color: #b85c00 } /* preproc */
+.codehl .err                                                                  { color: #a82c30 }
+.codehl .k, .codehl .kc, .codehl .kd, .codehl .kn, .codehl .kp, .codehl .kr   { color: #8b1538; font-weight: 600 } /* keyword */
+.codehl .kt                                                                   { color: #6b1028; font-weight: 600 }
+.codehl .o, .codehl .ow                                                        { color: #4d4a44 } /* operator */
+.codehl .nb                                                                   { color: #1e5a99 } /* builtin */
+.codehl .nf, .codehl .nc                                                      { color: #1e5a99; font-weight: 600 } /* function/class names */
+.codehl .nd                                                                   { color: #a86420 } /* decorator */
+.codehl .nn, .codehl .nv                                                       { color: #2a2723 }
+.codehl .ne                                                                   { color: #b85c00; font-weight: 600 }
+.codehl .s, .codehl .s1, .codehl .s2, .codehl .sa, .codehl .sb,
+.codehl .sc, .codehl .dl, .codehl .sd, .codehl .se, .codehl .sh,
+.codehl .si, .codehl .sx, .codehl .sr, .codehl .ss                            { color: #2e6a3e } /* strings */
+.codehl .m, .codehl .mb, .codehl .mf, .codehl .mh, .codehl .mi, .codehl .mo,
+.codehl .il                                                                   { color: #a86420 } /* numbers */
+.codehl .gd { color: #a82c30 }
+.codehl .gi { color: #2f5d3a }
+.codehl .gh { color: #1a4d80; font-weight: 600 }
+.codehl .gu { color: #807c70 }
+.codehl .gr { color: #a82c30 }
+.codehl .go { color: #4d4a44 }
+
+/* Optional: copy-paste safety — selecting text inside diagram doesn't grab
+   pre.mermaid contents twice while mermaid is still rendering. */
+pre.mermaid { user-select: none; }
+pre.mermaid:not(:has(svg)) {
+  background: var(--bg-code);
+  color: var(--fg-dim);
+  font-family: ui-monospace, monospace;
+  font-size: 12px;
+  padding: 14px;
+  border: 1px dashed var(--border);
+  border-radius: 5px;
+  white-space: pre;
+}
+
+/* Make ASCII diagrams stand out a little from the page background. */
+pre.diagram {
+  background: var(--bg-code);
+  border: 1px solid var(--border-soft);
+  border-left: 3px solid var(--accent);
+  color: var(--fg);
+  font-family: ui-monospace, "Cascadia Code", "JetBrains Mono", monospace;
+  font-size: 12.5px;
+  line-height: 1.4;
+  padding: 18px 22px;
+  border-radius: 5px;
+  overflow-x: auto;
+  white-space: pre;
+  margin: 24px 0;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.02);
+}

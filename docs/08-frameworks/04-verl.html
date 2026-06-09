@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>8.4 veRL：HybridFlow 解耦角色架构 · 第 8 章 框架横评 · 大模型 RLHF 教程</title>
+<link rel="stylesheet" href="../../assets/style.css">
+<link rel="stylesheet" href="../../assets/code.css">
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']],displayMath:[['$$','$$'],['\\[','\\]']]},svg:{fontCache:'global'}};</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.mermaid) {
+      mermaid.initialize({
+        startOnLoad: false,
+        theme: 'base',
+        themeVariables: {
+          fontFamily: '-apple-system, "Helvetica Neue", "PingFang SC", sans-serif',
+          fontSize: '13px',
+          primaryColor: '#f3f1e8',
+          primaryTextColor: '#2a2723',
+          primaryBorderColor: '#8b1538',
+          lineColor: '#4d4a44',
+          secondaryColor: '#fbfaf6',
+          tertiaryColor: '#e9e6d9',
+        },
+        flowchart: { curve: 'basis', htmlLabels: true },
+      });
+      const nodes = document.querySelectorAll('pre.mermaid');
+      nodes.forEach((el, i) => {
+        const code = el.textContent;
+        const id = 'mmd-' + i;
+        mermaid.render(id, code).then(({svg}) => { el.innerHTML = svg; });
+      });
+    }
+  });
+</script>
+</head>
+<body>
+<div class="layout">
+<nav class="sidebar">
+  <div class="book-title">大模型 RLHF 全流程教程</div>
+  <div class="book-sub">LLM RLHF Tutorial · 中文</div>
+  <a class="home-link" href="../../index.html">📖 总目录</a>
+
+  <div class="part">
+    <div class="part-label">PART A</div>
+    <div class="part-title">引言与基础</div>
+    <ol class="chapters">
+      <li><a data-num="1.1" href="../../docs/01-introduction/01-what-is-rlhf.html">RLHF 是什么、不是什么</a></li>
+      <li><a data-num="1.2" href="../../docs/01-introduction/02-history.html">简史：从 InstructGPT 到 GRPO</a></li>
+      <li><a data-num="1.3" href="../../docs/01-introduction/03-prerequisites.html">环境与软件版本说明</a></li>
+      <li><a data-num="2.1" href="../../docs/02-foundations/01-llm-basics.html">LLM 训练范式速通</a></li>
+      <li><a data-num="2.2" href="../../docs/02-foundations/02-rl-basics.html">强化学习关键概念</a></li>
+      <li><a data-num="2.3" href="../../docs/02-foundations/03-pytorch-distributed.html">分布式训练与显存模型</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART B</div>
+    <div class="part-title">三阶段范式</div>
+    <ol class="chapters">
+      <li><a data-num="3.1" href="../../docs/03-sft/01-sft-theory.html">SFT 的目标与损失</a></li>
+      <li><a data-num="3.2" href="../../docs/03-sft/02-data-prep.html">指令数据的构造与清洗</a></li>
+      <li><a data-num="3.3" href="../../docs/03-sft/03-trl-sft-walkthrough.html">代码剖析：TRL SFTTrainer</a></li>
+      <li><a data-num="4.1" href="../../docs/04-reward-modeling/01-rm-theory.html">偏好数据与 Bradley-Terry</a></li>
+      <li><a data-num="4.2" href="../../docs/04-reward-modeling/02-preference-data.html">偏好数据的采集与质量控制</a></li>
+      <li><a data-num="4.3" href="../../docs/04-reward-modeling/03-trl-rm-walkthrough.html">代码剖析：TRL RewardTrainer</a></li>
+      <li><a data-num="5.1" href="../../docs/05-ppo/01-ppo-theory.html">从 Policy Gradient 到 PPO</a></li>
+      <li><a data-num="5.2" href="../../docs/05-ppo/02-ppo-in-rlhf.html">RLHF 中的 PPO：四模型与 KL 约束</a></li>
+      <li><a data-num="5.3" href="../../docs/05-ppo/03-trl-ppo-walkthrough.html">代码剖析：TRL PPOTrainer</a></li>
+      <li><a data-num="5.4" href="../../docs/05-ppo/04-openrlhf-ppo-walkthrough.html">代码剖析：OpenRLHF Ray + vLLM 版 PPO</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART C</div>
+    <div class="part-title">现代偏好优化</div>
+    <ol class="chapters">
+      <li><a data-num="6.1" href="../../docs/06-dpo/01-dpo-derivation.html">DPO 推导</a></li>
+      <li><a data-num="6.2" href="../../docs/06-dpo/02-trl-dpo-walkthrough.html">代码剖析：TRL DPOTrainer</a></li>
+      <li><a data-num="7.1" href="../../docs/07-advanced-methods/01-grpo.html">GRPO（DeepSeek 系列在用）</a></li>
+      <li><a data-num="7.2" href="../../docs/07-advanced-methods/02-kto.html">KTO：只要单边反馈</a></li>
+      <li><a data-num="7.3" href="../../docs/07-advanced-methods/03-simpo-orpo-ipo.html">SimPO / ORPO / IPO</a></li>
+      <li><a data-num="7.4" href="../../docs/07-advanced-methods/04-rlaif-cai.html">RLAIF 与 Constitutional AI</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART D</div>
+    <div class="part-title">框架与工程</div>
+    <ol class="chapters">
+      <li><a data-num="8.1" href="../../docs/08-frameworks/01-trl.html">TRL</a></li>
+      <li><a data-num="8.2" href="../../docs/08-frameworks/02-openrlhf.html">OpenRLHF</a></li>
+      <li><a data-num="8.3" href="../../docs/08-frameworks/03-deepspeed-chat.html">DeepSpeed-Chat</a></li>
+      <li class="current"><a data-num="8.4" href="../../docs/08-frameworks/04-verl.html">veRL</a></li>
+      <li><a data-num="9.1" href="../../docs/09-engineering/01-distributed-training.html">DeepSpeed ZeRO 与 FSDP</a></li>
+      <li><a data-num="9.2" href="../../docs/09-engineering/02-lora-peft.html">LoRA / QLoRA / PEFT</a></li>
+      <li><a data-num="9.3" href="../../docs/09-engineering/03-vllm-rollout.html">vLLM 加速 Rollout</a></li>
+      <li><a data-num="9.4" href="../../docs/09-engineering/04-memory-optim.html">显存与吞吐优化清单</a></li>
+    </ol>
+  </div>
+  <div class="part">
+    <div class="part-label">PART E</div>
+    <div class="part-title">评估与工业实践</div>
+    <ol class="chapters">
+      <li><a data-num="10.1" href="../../docs/10-evaluation/01-reward-hacking.html">Reward Hacking 与对策</a></li>
+      <li><a data-num="10.2" href="../../docs/10-evaluation/02-benchmarks.html">自动评测：MT-Bench / AlpacaEval / Arena-Hard</a></li>
+      <li><a data-num="11.1" href="../../docs/11-industry-practice/01-data-pipeline.html">偏好数据流水线设计</a></li>
+      <li><a data-num="11.2" href="../../docs/11-industry-practice/02-iterative-rlhf.html">迭代 RLHF / Online RLHF</a></li>
+      <li><a data-num="11.3" href="../../docs/11-industry-practice/03-case-studies.html">案例研究：LLaMA-2 / Tülu-3 / DeepSeek</a></li>
+    </ol>
+  </div>
+</nav>
+<main>
+
+<div class="breadcrumb">
+  <a href="../../index.html">总目录</a>
+  <span class="sep">›</span>
+  <a href="../../index.html#paths">框架与工程</a>
+  <span class="sep">›</span>
+  第 8 章 框架横评
+  <span class="sep">›</span>
+  veRL：HybridFlow 解耦角色架构
+</div>
+
+<div class="chapter-head">
+  <div class="chapter-num">§ 8.4</div>
+  <h1>8.4 veRL：HybridFlow 解耦角色架构</h1>
+  <div class="meta"><span>第 8 章 框架横评 · 框架与工程</span></div>
+</div>
+
+<p><a href="https://github.com/volcengine/verl">veRL</a>（<strong>v</strong>olcano-<strong>e</strong>ngine <strong>R</strong>einforcement <strong>L</strong>earning）是字节跳动 2024 年开源的 RLHF 框架，对应论文 <strong>HybridFlow</strong> (Sheng et al., 2024)。它把 RLHF 训练抽象成"数据流图"，是当前<strong>最灵活的</strong>生产级框架之一。</p>
+<h2 class="section" id="_1"><span class="secnum">§</span>一句话定位</h2>
+<p><strong>veRL = HybridFlow dataflow + 多 backend（FSDP / Megatron / vLLM / SGLang）支持 + 角色细粒度调度</strong>。</p>
+<p>它的目标用户是：<strong>已经懂 RLHF 算法，需要在百卡 / 千卡上做大量实验</strong> 的研究/工程团队。</p>
+<h2 class="section" id="hybridflow"><span class="secnum">§</span>HybridFlow 的核心抽象</h2>
+<p>传统框架（TRL, OpenRLHF）把 PPO 写成「主循环 + 几个 model 调用」。veRL 把它<strong>显式表达成 DAG</strong>：</p>
+<pre class="diagram">[Prompt] ─→ [Actor.generate] ─→ [Response]
+                                    │
+                                    ├─→ [Reward.score] ──┐
+                                    ├─→ [Ref.logp] ──────┤
+                                    ├─→ [Critic.value] ──┤
+                                    └─→ [Actor.logp_old]─┤
+                                                          ▼
+                                                    [compute_adv]
+                                                          │
+                                                          ├─→ [Actor.train]
+                                                          └─→ [Critic.train]
+</pre>
+
+<p>每个节点是一个 <strong>WorkerGroup</strong>（一组 GPU 上的 actor），节点间是 Ray future 串联。</p>
+<p><strong>优势</strong>：
+1. 节点可单独换 backend（actor 用 FSDP、critic 用 Megatron、rollout 用 vLLM 或 SGLang）
+2. 节点可独立扩缩资源
+3. 新算法 = 改 DAG，不需要重写 PPO 主循环</p>
+<h2 class="section" id="_2"><span class="secnum">§</span>三层架构</h2>
+<pre class="diagram">┌────────────────────────────────────────────────┐
+│         Trainer Layer                          │
+│   (PPO / GRPO / RLOO / Online-DPO / ... 算法)   │  ← 用户主要编辑这一层
+└────────────────────────────────────────────────┘
+                       │
+┌────────────────────────────────────────────────┐
+│         WorkerGroup Layer                      │
+│   Actor / Ref / Reward / Critic / Rollout      │
+│   各自 init backend（FSDP / Megatron / vLLM）    │
+└────────────────────────────────────────────────┘
+                       │
+┌────────────────────────────────────────────────┐
+│         Single-Controller Layer (Ray)          │
+│   resource allocation, dataflow execution      │
+└────────────────────────────────────────────────┘
+</pre>
+
+<h2 class="section" id="_3"><span class="secnum">§</span>主要支持的算法</h2>
+<table>
+<thead>
+<tr>
+<th>算法</th>
+<th>状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>PPO</td>
+<td>✅ stable</td>
+</tr>
+<tr>
+<td>GRPO</td>
+<td>✅ stable</td>
+</tr>
+<tr>
+<td>RLOO</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>ReMax</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>DPO</td>
+<td>✅（off-policy 路径）</td>
+</tr>
+<tr>
+<td>Online DPO</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>Reinforce++</td>
+<td>✅</td>
+</tr>
+<tr>
+<td>自定义算法</td>
+<td>✅ DAG 配置</td>
+</tr>
+</tbody>
+</table>
+<h2 class="section" id="grpo"><span class="secnum">§</span>启动一个 GRPO 任务</h2>
+<p>veRL 的入口是一个 hydra config + python：</p>
+<div class="codehl"><pre><span></span><code>python<span class="w"> </span>-m<span class="w"> </span>verl.trainer.main_ppo<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span><span class="nv">algorithm</span><span class="o">=</span>grpo<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>data.train_files<span class="o">=</span>./data/prompts/train.parquet<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>data.val_files<span class="o">=</span>./data/prompts/val.parquet<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>data.train_batch_size<span class="o">=</span><span class="m">512</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>data.max_prompt_length<span class="o">=</span><span class="m">1024</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>data.max_response_length<span class="o">=</span><span class="m">2048</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>actor_rollout_ref.model.path<span class="o">=</span>./sft-qwen-7b<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>actor_rollout_ref.actor.optim.lr<span class="o">=</span>1e-6<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>actor_rollout_ref.actor.use_kl_loss<span class="o">=</span>True<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>actor_rollout_ref.actor.kl_loss_coef<span class="o">=</span><span class="m">0</span>.001<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>actor_rollout_ref.rollout.name<span class="o">=</span>vllm<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>actor_rollout_ref.rollout.gpu_memory_utilization<span class="o">=</span><span class="m">0</span>.5<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>actor_rollout_ref.rollout.tensor_model_parallel_size<span class="o">=</span><span class="m">2</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>actor_rollout_ref.rollout.n<span class="o">=</span><span class="m">8</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>critic.model.path<span class="o">=</span>./rm-qwen-7b<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>reward_model.model.path<span class="o">=</span>./rm-qwen-7b<span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>trainer.n_gpus_per_node<span class="o">=</span><span class="m">8</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>trainer.nnodes<span class="o">=</span><span class="m">1</span><span class="w"> </span><span class="se">\</span>
+<span class="w">  </span>trainer.save_freq<span class="o">=</span><span class="m">200</span>
+</code></pre></div>
+
+<p>注意层次化配置——<code>actor_rollout_ref</code> 是一个 group，可以同时控制 actor、rollout、reference 三个 worker。</p>
+<h2 class="section" id="openrlhf"><span class="secnum">§</span>与 OpenRLHF 的对比</h2>
+<table>
+<thead>
+<tr>
+<th>维度</th>
+<th>OpenRLHF</th>
+<th>veRL</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>抽象</td>
+<td>角色级（actor/critic/...）</td>
+<td>dataflow 级（细粒度 op）</td>
+</tr>
+<tr>
+<td>配置</td>
+<td>命令行 args</td>
+<td>hydra YAML</td>
+</tr>
+<tr>
+<td>Backend 切换</td>
+<td>默认 DeepSpeed</td>
+<td>FSDP / Megatron / 选</td>
+</tr>
+<tr>
+<td>Rollout backend</td>
+<td>vLLM</td>
+<td>vLLM / SGLang</td>
+</tr>
+<tr>
+<td>学习曲线</td>
+<td>中等</td>
+<td>较陡</td>
+</tr>
+<tr>
+<td>新算法实现</td>
+<td>改 trainer 类</td>
+<td>改 DAG / 写新 actor 方法</td>
+</tr>
+<tr>
+<td>性能</td>
+<td>优</td>
+<td>优（部分场景更好）</td>
+</tr>
+<tr>
+<td>上千卡支持</td>
+<td>较弱</td>
+<td>强</td>
+</tr>
+<tr>
+<td>文档完整度</td>
+<td>高</td>
+<td>中</td>
+</tr>
+<tr>
+<td>社区活跃</td>
+<td>极活跃</td>
+<td>活跃</td>
+</tr>
+</tbody>
+</table>
+<h2 class="section" id="sglang-verl"><span class="secnum">§</span>SGLang 集成（veRL 独有亮点）</h2>
+<p><a href="https://github.com/sgl-project/sglang">SGLang</a> 是新一代 LLM serving 引擎，特别擅长<strong>多轮对话 / 结构化生成</strong>。veRL 是第一个原生集成 SGLang 作为 rollout backend 的 RLHF 框架：</p>
+<div class="codehl"><pre><span></span><code><span class="nt">actor_rollout_ref</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">rollout</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">name</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">sglang</span><span class="w">        </span><span class="c1"># 替代 vllm</span>
+<span class="w">    </span><span class="nt">enable_radix_cache</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">true</span>
+<span class="w">    </span><span class="nt">max_total_tokens</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1048576</span>
+</code></pre></div>
+
+<p>对 reasoning RLHF（长 CoT）特别有用：SGLang 的 RadixAttention 可以跨样本共享前缀的 KV cache，长 prompt 场景比 vLLM 还快。</p>
+<h2 class="section" id="megatron-backend"><span class="secnum">§</span>Megatron backend：千卡训练的关键</h2>
+<p>对于 70B+ 模型，DeepSpeed ZeRO-3 在百卡以上会有通信瓶颈。veRL 支持 <strong>Megatron-LM</strong> 后端（TP × PP × DP 3D 并行）：</p>
+<div class="codehl"><pre><span></span><code><span class="nt">actor_rollout_ref</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">actor</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">strategy</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">megatron</span>
+<span class="w">    </span><span class="nt">megatron</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">tensor_model_parallel_size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">8</span>
+<span class="w">      </span><span class="nt">pipeline_model_parallel_size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4</span>
+<span class="w">      </span><span class="nt">virtual_pipeline_model_parallel_size</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">2</span>
+</code></pre></div>
+
+<p>这是 OpenRLHF 暂未达到的能力。Llama-3-405B 级别的 RLHF，目前几乎只有 veRL 与 Nemotron 内部框架能跑。</p>
+<h2 class="section" id="verl"><span class="secnum">§</span>一段 veRL 自定义算法示例</h2>
+<p>要在 veRL 里加一个新的 advantage estimator，只需在 <code>verl/trainer/ppo/core_algos.py</code> 加一个函数：</p>
+<div class="codehl"><pre><span></span><code><span class="nd">@register_advantage_estimator</span><span class="p">(</span><span class="s2">&quot;my_novel_method&quot;</span><span class="p">)</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">compute_my_novel_advantages</span><span class="p">(</span><span class="n">token_level_rewards</span><span class="p">,</span> <span class="n">values</span><span class="p">,</span> <span class="n">response_mask</span><span class="p">,</span> <span class="o">...</span><span class="p">):</span>
+    <span class="c1"># 你的算法逻辑</span>
+    <span class="n">advantages</span> <span class="o">=</span> <span class="o">...</span>
+    <span class="n">returns</span> <span class="o">=</span> <span class="n">advantages</span> <span class="o">+</span> <span class="n">values</span>
+    <span class="k">return</span> <span class="n">advantages</span><span class="p">,</span> <span class="n">returns</span>
+</code></pre></div>
+
+<p>然后在 config 里：</p>
+<div class="codehl"><pre><span></span><code><span class="nt">algorithm</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">adv_estimator</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">my_novel_method</span>
+</code></pre></div>
+
+<p>新算法落地无需改主 trainer——这是 dataflow 抽象的好处。</p>
+<h2 class="section" id="_4"><span class="secnum">§</span>工业实践场景</h2>
+<p>按规模与场景的选型建议：</p>
+<table>
+<thead>
+<tr>
+<th>场景</th>
+<th>推荐</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>7B SFT/DPO</td>
+<td>TRL</td>
+</tr>
+<tr>
+<td>7B PPO</td>
+<td>OpenRLHF</td>
+</tr>
+<tr>
+<td>30B PPO</td>
+<td>OpenRLHF 或 veRL</td>
+</tr>
+<tr>
+<td>70B+ PPO/GRPO</td>
+<td>veRL（Megatron backend）</td>
+</tr>
+<tr>
+<td>长 CoT reasoning RL</td>
+<td>veRL（SGLang rollout）</td>
+</tr>
+<tr>
+<td>算法研究、写新 estimator</td>
+<td>veRL 或 TRL</td>
+</tr>
+<tr>
+<td>复杂 RLHF 流水线（multi-turn, tool-use）</td>
+<td>veRL 的 dataflow 抽象更友好</td>
+</tr>
+</tbody>
+</table>
+<h2 class="section" id="openrlhf-verl"><span class="secnum">§</span>从 OpenRLHF 切换到 veRL 的最短路径</h2>
+<ol>
+<li>读 <a href="https://arxiv.org/abs/2409.19256">HybridFlow 论文</a> 理解 dataflow 抽象</li>
+<li>跑 <code>examples/grpo_trainer/run_qwen2-7b.sh</code></li>
+<li>读 <code>verl/trainer/main_ppo.py</code> 看主循环结构</li>
+<li>读 <code>verl/workers/actor_rollout_worker.py</code> 看 worker 如何被调度</li>
+<li>读 <code>verl/trainer/ppo/core_algos.py</code> 看算法核心</li>
+</ol>
+<h2 class="section" id="_5"><span class="secnum">§</span>已知缺点</h2>
+<ol>
+<li><strong>文档相对 OpenRLHF 少</strong>：依赖看 source。</li>
+<li><strong>Hydra config 学习曲线</strong>：嵌套深，新手容易看不懂。</li>
+<li><strong>Debug 跨 worker 难</strong>：和所有 Ray 系统一样。</li>
+<li><strong>Megatron 部署复杂</strong>：需要环境严格匹配。</li>
+</ol>
+<h2 class="section" id="_6"><span class="secnum">§</span>延伸阅读</h2>
+<ul>
+<li>仓库：<a href="https://github.com/volcengine/verl">volcengine/verl</a></li>
+<li>论文：Sheng et al., <em>HybridFlow: A Flexible and Efficient RLHF Framework</em>, 2024</li>
+<li>文档：<a href="https://verl.readthedocs.io">veRL Documentation</a></li>
+<li>关键源码：</li>
+<li><code>verl/trainer/main_ppo.py</code></li>
+<li><code>verl/trainer/ppo/core_algos.py</code></li>
+<li><code>verl/workers/actor_rollout_worker.py</code></li>
+<li><code>verl/single_controller/</code>（Ray-based 单控制器实现）</li>
+</ul>
+
+<div class="chapter-foot">
+<a class="prev" href="../../docs/08-frameworks/03-deepspeed-chat.html"><div class="direction">← 上一节</div><div class="title">8.3 DeepSpeed-Chat</div></a>
+<a class="next" href="../../docs/09-engineering/01-distributed-training.html"><div class="direction">下一节 →</div><div class="title">9.1 DeepSpeed ZeRO 与 FSDP</div></a>
+</div>
+
+</main>
+</div>
+</body>
+</html>
